@@ -2,10 +2,10 @@ name: Native Transformers examples
 
 on:
   pull_request:
-    paths: ['README*.md', 'examples/**', 'tests/**', 'client_test.py', '.github/workflows/native-transformers-examples.yml']
+    paths: ['README*.md', 'examples/**', 'tests/**', 'client_test.py', 'client_python.py', 'docs/realtime_demo.md', '.github/workflows/native-transformers-examples.yml']
   push:
     branches: [main, 'codex/transformers-first-*']
-    paths: ['README*.md', 'examples/**', 'tests/**', 'client_test.py', '.github/workflows/native-transformers-examples.yml']
+    paths: ['README*.md', 'examples/**', 'tests/**', 'client_test.py', 'client_python.py', 'docs/realtime_demo.md', '.github/workflows/native-transformers-examples.yml']
 
 permissions:
   contents: read
@@ -27,3 +27,4 @@ jobs:
           tests/test_examples_smoke.py tests/test_funasr_requirement.py
           tests/test_timestamp_documentation.py tests/test_moss_ecosystem_docs.py
           tests/test_streaming_client_collection.py
+          tests/test_file_client_session.py
