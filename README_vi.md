@@ -38,7 +38,6 @@ Dùng thử trực tuyến:
 
 # Có gì mới 🔥
 
-- **FunASR 1.4.15** là bản phát hành Python hiện tại dành cho cài đặt từ mã nguồn, khám phá MOSS và triển khai thời gian thực hoặc công nghiệp. Cài đặt bằng `python -m pip install -U "funasr==1.4.15"`. [Bản phát hành ->](https://github.com/modelscope/FunASR/releases/tag/v1.4.15)
 - **MOSS-Transcribe-Diarize** là mô hình bên thứ ba của OpenMOSS dành cho phiên âm ngoại tuyến audio dài, dấu thời gian (timestamp) và nhãn người nói ẩn danh, có sẵn các đường triển khai qua dịch vụ FunASR, Docker, Kubernetes, vLLM, SGLang, LocalAI và FunClip. [Triển khai MOSS ->](https://www.funasr.com/deploy/moss-transcribe-diarize.html)
 - **Triển khai production** bao gồm dịch vụ WebSocket thời gian thực, đường suy luận theo lô/streaming với vLLM gốc, và các gói llama.cpp / GGUF đã được kiểm chứng cho Linux, macOS và Windows. [Runtime v0.2.6 ->](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6) · [Hướng dẫn vLLM ->](docs/vllm_guide_vi.md)
 
@@ -98,6 +97,8 @@ print(processor.batch_decode(new_tokens, skip_special_tokens=True)[0])
 <a id="cai-dat-moi-truong" name="cai-dat-moi-truong"></a>
 
 # Cài đặt môi trường 🐍
+
+[Bộ công cụ FunASR cho Python](https://pypi.org/project/funasr/) và trọng số mô hình được phân phối riêng. Khi dùng mã nguồn của kho này, hãy cài các thư viện trong [requirements.txt](requirements.txt).
 
 ```shell
 git clone https://github.com/QwenAudio/Fun-ASR.git
