@@ -38,7 +38,6 @@ Online Experience:
 
 # What's New 🔥
 
-- **FunASR 1.4.15** is the current Python release for source installs, MOSS discovery, and realtime or industrial deployment. Install with `python -m pip install -U "funasr==1.4.15"`. [Release ->](https://github.com/modelscope/FunASR/releases/tag/v1.4.15)
 - **MOSS-Transcribe-Diarize** is a third-party OpenMOSS model for offline long-form transcription, timestamps, and anonymous speaker labels, with FunASR service, Docker, Kubernetes, vLLM, SGLang, LocalAI, and FunClip deployment paths. [Deploy MOSS ->](https://www.funasr.com/deploy/moss-transcribe-diarize.html)
 - **Production deployment** covers realtime WebSocket serving, native vLLM batch/streaming paths, and verified llama.cpp / GGUF packages for Linux, macOS, and Windows. [Runtime v0.2.6 ->](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6) · [vLLM guide ->](docs/vllm_guide.md)
 
@@ -94,6 +93,8 @@ print(processor.batch_decode(new_tokens, skip_special_tokens=True)[0])
 - **Music Background Lyric Recognition:** Enhanced speech recognition performance under music background interference, supporting accurate recognition of lyric content in songs.
 
 # Environment Setup 🐍
+
+The [FunASR Python toolkit](https://pypi.org/project/funasr/) and the model weights are separate downloads. For this source checkout, install the dependencies listed in [requirements.txt](requirements.txt).
 
 ```shell
 git clone https://github.com/QwenAudio/Fun-ASR.git

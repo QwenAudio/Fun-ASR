@@ -2,8 +2,6 @@
 
 「[简体中文](README_zh.md)」|「[English](README.md)」|「[日本語](README_ja.md)」|「한국어」|「[Tiếng Việt](README_vi.md)」
 
-> **FunASR 1.4.15:** 현재 Python 릴리스로 source install, MOSS 탐색 경로, realtime / industrial deployment를 제공합니다. `python -m pip install -U "funasr==1.4.15"`. [Release ->](https://github.com/modelscope/FunASR/releases/tag/v1.4.15) · [Runtime v0.2.6 ->](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6)
-
 > **MOSS-Transcribe-Diarize:** OpenMOSS의 서드파티 모델로 오프라인 장시간 전사, timestamp, 익명 speaker label을 한 번에 처리합니다. FunASR service, Docker, Kubernetes, vLLM, SGLang, LocalAI, FunClip 배포 경로를 사용할 수 있습니다. [MOSS 배포 ->](https://www.funasr.com/deploy/moss-transcribe-diarize.html)
 
 Fun-ASR는 통의(Tongyi) 실험실에서 개발한 엔드투엔드 음성 인식 모델 제품군입니다. 체크포인트별 지원 범위가 다릅니다. Fun-ASR-Nano-2512는 중국어·영어·일본어와 중국어 방언·지역 억양을 지원하고, Fun-ASR-MLT-Nano-2512는 31개 언어를 지원합니다. 두 체크포인트 모두 FunASR에서 추론과 서빙에 사용할 수 있습니다.
@@ -94,6 +92,8 @@ print(processor.batch_decode(new_tokens, skip_special_tokens=True)[0])
 <a name="환경-설정"></a>
 
 # 환경 설정 🐍
+
+[FunASR Python 패키지](https://pypi.org/project/funasr/)와 모델 가중치는 별도로 배포됩니다. 이 저장소의 소스 코드를 사용할 때는 [requirements.txt](requirements.txt)에 명시된 의존성을 설치하세요. Python을 사용하지 않는 경우에는 [llama.cpp 런타임](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6)도 있습니다.
 
 ```shell
 git clone https://github.com/QwenAudio/Fun-ASR.git

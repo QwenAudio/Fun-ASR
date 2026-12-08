@@ -36,7 +36,6 @@ Fun-ASR 是通义实验室推出的端到端语音识别模型家族，不同 ch
 
 # 最新动态 🔥
 
-- **FunASR 1.4.15** 是当前 Python 发布版，覆盖源码安装、MOSS 发现与实时/工业部署。安装命令：`python -m pip install -U "funasr==1.4.15"`。[发布说明 ->](https://github.com/modelscope/FunASR/releases/tag/v1.4.15)
 - **MOSS-Transcribe-Diarize** 是 OpenMOSS 的第三方模型，可离线完成长音频转写、时间戳和匿名说话人标签；FunASR 已提供服务、Docker、Kubernetes、vLLM、SGLang、LocalAI 与 FunClip 部署路径。[部署 MOSS ->](https://www.funasr.com/deploy/moss-transcribe-diarize.html)
 - **工业部署** 覆盖实时 WebSocket 服务、原生 vLLM 批量/流式路径，以及已校验的 Linux、macOS、Windows llama.cpp / GGUF 包。[Runtime v0.2.6 ->](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6) · [vLLM 指南 ->](docs/vllm_guide_zh.md)
 
@@ -92,6 +91,8 @@ print(processor.batch_decode(new_tokens, skip_special_tokens=True)[0])
 - **音乐背景歌词识别：** 强化在音乐背景干扰下的语音识别性能，支持对歌曲中歌词内容的精准识别。
 
 # 环境安装 🐍
+
+[FunASR Python 工具包](https://pypi.org/project/funasr/)和模型权重需要分别下载。使用本仓库源码时，按 [requirements.txt](requirements.txt) 安装依赖。
 
 ```shell
 git clone https://github.com/QwenAudio/Fun-ASR.git
