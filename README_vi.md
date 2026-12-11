@@ -423,16 +423,43 @@ Chúng tôi đã đánh giá Fun-ASR so với các mô hình tiên tiến khác 
 
 > Hỗ trợ vLLM gốc cũng đã được tích hợp sẵn — xem mục [Suy luận thông lượng cao với vLLM 🚀](#vllm-suy-luan-thong-luong-cao) ở trên để biết về engine theo lô `AutoModelVLLM`, SDK streaming và dịch vụ WebSocket.
 
-## Hệ sinh thái
+<!-- qwen-audio-guide:start -->
+## Hướng dẫn về các mô hình Qwen Audio
 
-Fun-ASR-Nano là một phần của họ **FunAudioLLM**:
+<table>
+<thead>
+<tr>
+<th align="left" scope="col" width="19%">Danh mục</th>
+<th align="left" scope="col" width="81%">Kho mô hình</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th align="left" scope="row">Nhận dạng giọng nói</th>
+<td><strong><a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR</a>（<a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR-Nano</a>、<a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR-MLT-Nano</a>）</strong> · <a href="https://github.com/QwenAudio/SenseVoice">SenseVoice</a></td>
+</tr>
+<tr>
+<th align="left" scope="row">Tổng hợp giọng nói</th>
+<td><a href="https://github.com/QwenAudio/CosyVoice">CosyVoice model</a>（<a href="https://github.com/QwenAudio/CosyVoice">Fun-CosyVoice 3.0</a>、<a href="https://github.com/QwenAudio/CosyVoice">CosyVoice 2.0</a>、<a href="https://github.com/QwenAudio/CosyVoice">CosyVoice 1.0</a>）</td>
+</tr>
+<tr>
+<th align="left" scope="row">Hội thoại bằng giọng nói</th>
+<td><a href="https://github.com/QwenAudio/Fun-Audio-Chat">Fun-Audio-Chat</a></td>
+</tr>
+<tr>
+<th align="left" scope="row">Hiểu &amp; Tạo âm thanh</th>
+<td><a href="https://github.com/QwenAudio/ThinkSound">ThinkSound</a> · <a href="https://github.com/QwenAudio/FunCineForge">FunCineForge</a> · <a href="https://github.com/QwenAudio/FunMusic">FunMusic</a> · <a href="https://github.com/QwenAudio/OmniAudio">OmniAudio</a></td>
+</tr>
+</tbody>
+</table>
 
-| Dự án | Mô tả | Stars |
-|---------|-------------|-------|
-| [FunASR](https://github.com/modelscope/FunASR) | Bộ công cụ nhận dạng giọng nói cấp công nghiệp — VAD, ASR, dấu câu, phân tách người nói | [![](https://img.shields.io/github/stars/modelscope/FunASR?style=social)](https://github.com/modelscope/FunASR) |
-| [SenseVoice](https://github.com/QwenAudio/SenseVoice) | Hiểu giọng nói đa ngôn ngữ — ASR + cảm xúc + sự kiện âm thanh | [![](https://img.shields.io/github/stars/QwenAudio/SenseVoice?style=social)](https://github.com/QwenAudio/SenseVoice) |
-| [CosyVoice](https://github.com/QwenAudio/CosyVoice) | Tổng hợp giọng nói tự nhiên — đa ngôn ngữ, nhân bản giọng zero-shot | [![](https://img.shields.io/github/stars/QwenAudio/CosyVoice?style=social)](https://github.com/QwenAudio/CosyVoice) |
-| [FunClip](https://github.com/modelscope/FunClip) | Cắt ghép video bằng AI dựa trên nhận dạng giọng nói | [![](https://img.shields.io/github/stars/modelscope/FunClip?style=social)](https://github.com/modelscope/FunClip) |
+<p><strong>Công cụ liên quan</strong> · <a href="https://github.com/modelscope/FunASR">FunASR</a> · <a href="https://github.com/modelscope/FunClip">FunClip</a></p>
+
+> [!NOTE]
+> **Dịch vụ API thương mại chính thức** — Bên cạnh các mô hình mã nguồn mở ở trên, nhóm còn cung cấp các mô hình chủ lực mã nguồn đóng do nhóm tự phát triển. Bạn có thể chọn API nhận dạng giọng nói, tổng hợp giọng nói hoặc hội thoại thời gian thực theo nhu cầu. <kbd>API thương mại · Đóng</kbd>
+> - **Các dòng mô hình thương mại:** Nhận dạng giọng nói: [Dòng Qwen-Audio-3.1 ASR](https://docs.qwencloud.com/developer-guides/speech/speech-to-text-models) · Tổng hợp giọng nói: [Dòng Qwen-Audio-3.1 TTS](https://docs.qwencloud.com/developer-guides/speech/tts-models) · Hội thoại theo thời gian thực: [Dòng Qwen-Audio-3.1 Realtime](https://docs.qwencloud.com/developer-guides/speech/s2s-models)
+> - **Tài liệu API & Ứng dụng:** Xem API trả phí tại [QwenCloud](https://docs.qwencloud.com/developer-guides/getting-started/model-selection#speech) và [Alibaba Cloud Model Studio](https://www.alibabacloud.com/help/en/model-studio/models#speech); ứng dụng thương mại tại [CosyVoice APP / PC / Studio](https://cosyvoice.net/?lang=en) <kbd>Sản phẩm thương mại</kbd>.
+<!-- qwen-audio-guide:end -->
 
 <a href="https://star-history.com/#QwenAudio/Fun-ASR&modelscope/FunASR&QwenAudio/SenseVoice&Date">
   <picture>

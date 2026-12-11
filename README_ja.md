@@ -178,16 +178,43 @@ results = model.generate(["audio1.wav", "audio2.wav"], language="日文")
 | SenseVoice-Small | **170x** リアルタイム | **17x** リアルタイム | 🚀 **13倍高速** |
 | Whisper-large-v3 | 13x リアルタイム | ❌ | 基準 |
 
-## エコシステム
+<!-- qwen-audio-guide:start -->
+## Qwen Audio モデルガイド
 
-Fun-ASR-Nanoは **FunAudioLLM** ファミリーの一員です：
+<table>
+<thead>
+<tr>
+<th align="left" scope="col" width="19%">分野</th>
+<th align="left" scope="col" width="81%">モデルリポジトリ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th align="left" scope="row">音声認識</th>
+<td><strong><a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR</a>（<a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR-Nano</a>、<a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR-MLT-Nano</a>）</strong> · <a href="https://github.com/QwenAudio/SenseVoice">SenseVoice</a></td>
+</tr>
+<tr>
+<th align="left" scope="row">音声合成</th>
+<td><a href="https://github.com/QwenAudio/CosyVoice">CosyVoice model</a>（<a href="https://github.com/QwenAudio/CosyVoice">Fun-CosyVoice 3.0</a>、<a href="https://github.com/QwenAudio/CosyVoice">CosyVoice 2.0</a>、<a href="https://github.com/QwenAudio/CosyVoice">CosyVoice 1.0</a>）</td>
+</tr>
+<tr>
+<th align="left" scope="row">音声対話</th>
+<td><a href="https://github.com/QwenAudio/Fun-Audio-Chat">Fun-Audio-Chat</a></td>
+</tr>
+<tr>
+<th align="left" scope="row">音声理解・音声生成</th>
+<td><a href="https://github.com/QwenAudio/ThinkSound">ThinkSound</a> · <a href="https://github.com/QwenAudio/FunCineForge">FunCineForge</a> · <a href="https://github.com/QwenAudio/FunMusic">FunMusic</a> · <a href="https://github.com/QwenAudio/OmniAudio">OmniAudio</a></td>
+</tr>
+</tbody>
+</table>
 
-| プロジェクト | 説明 | Stars |
-|-------------|------|-------|
-| [FunASR](https://github.com/modelscope/FunASR) | 産業用音声認識ツールキット — VAD、ASR、句読点、話者分離 | [![](https://img.shields.io/github/stars/modelscope/FunASR?style=social)](https://github.com/modelscope/FunASR) |
-| [SenseVoice](https://github.com/QwenAudio/SenseVoice) | 超高速ASR + 感情認識 + 音声イベント検出 | [![](https://img.shields.io/github/stars/QwenAudio/SenseVoice?style=social)](https://github.com/QwenAudio/SenseVoice) |
-| [CosyVoice](https://github.com/QwenAudio/CosyVoice) | 自然音声生成 — 多言語、ゼロショットクローニング | [![](https://img.shields.io/github/stars/QwenAudio/CosyVoice?style=social)](https://github.com/QwenAudio/CosyVoice) |
-| [FunClip](https://github.com/modelscope/FunClip) | AI音声認識による動画クリッピング | [![](https://img.shields.io/github/stars/modelscope/FunClip?style=social)](https://github.com/modelscope/FunClip) |
+<p><strong>関連ツール</strong> · <a href="https://github.com/modelscope/FunASR">FunASR</a> · <a href="https://github.com/modelscope/FunClip">FunClip</a></p>
+
+> [!NOTE]
+> **公式商用 API サービス** — 上記のオープンソースモデルに加え、チームは独自開発のクローズドソースのフラッグシップモデルも提供しています。用途に応じて、音声認識、音声合成、リアルタイム対話の API を選択できます。 <kbd>商用 API · 非公開</kbd>
+> - **商用モデルシリーズ：** 音声認識：[Qwen-Audio-3.1 ASR シリーズ](https://docs.qwencloud.com/developer-guides/speech/speech-to-text-models) · 音声合成：[Qwen-Audio-3.1 TTS シリーズ](https://docs.qwencloud.com/developer-guides/speech/tts-models) · リアルタイム対話：[Qwen-Audio-3.1 Realtime シリーズ](https://docs.qwencloud.com/developer-guides/speech/s2s-models)
+> - **API 接続・商用製品：** 有料 API ドキュメントは [QwenCloud](https://docs.qwencloud.com/developer-guides/getting-started/model-selection#speech) および [Alibaba Cloud Model Studio](https://www.alibabacloud.com/help/en/model-studio/models#speech)、商用アプリは [CosyVoice APP / PC / Studio](https://cosyvoice.net/?lang=en) <kbd>商用製品</kbd> をご覧ください。
+<!-- qwen-audio-guide:end -->
 
 ## ライセンス
 
