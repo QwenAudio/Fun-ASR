@@ -54,6 +54,9 @@ class SilentVad:
     def feed(self, audio, is_final=False):
         return []
 
+    def finalize(self):
+        return []
+
     def reset(self):
         pass
 
@@ -178,6 +181,62 @@ def test_final_decode_releases_audio_without_resetting_duration(monkeypatch):
         assert response["duration_ms"] == sample_count * 100
         assert len(session.audio_buffer) == 0
         assert session.audio_buffer_start_sample == session.total_samples
+
+
+def test_stop_flushes_short_speech_without_including_vad_padding(monkeypatch):
+    module = load_service_module(monkeypatch)
+
+    class BufferedVad(SilentVad):
+        def finalize(self):
+            # A final signal may include the 10 ms of silence used to flush VAD.
+            return [[100, 610]]
+
+    engine = DummyEngine()
+    session = module.RealtimeASRSession(engine, {}, BufferedVad())
+    session.add_audio(np.ones(9600, dtype=np.int16).tobytes())
+
+    assert session.decode()["sentences"] == []
+    assert engine.input_lengths == []
+    result = session.decode(is_final=True)
+    assert result["duration_ms"] == 600
+    assert result["sentences"] == [{"text": "hello", "start": 100, "end": 600}]
+    assert engine.input_lengths == [8000]
+
+
+def test_stop_assigns_speakers_to_flushed_and_open_segments_once(monkeypatch):
+    module = load_service_module(monkeypatch)
+
+    class TailVad(SilentVad):
+        current_speech_start = 100
+
+        def finalize(self):
+            self.current_speech_start = 1000
+            return [[100, 700]]
+
+    assigned = []
+
+    class Speaker:
+        def assign_streaming(self, samples, start, end, sentence):
+            assigned.append((len(samples), start, end))
+            sentence["spk"] = len(assigned)
+
+        def finalize(self, sentences):
+            assert [s["spk"] for s in sentences] == [1, 2]
+            return sentences
+
+    engine = DummyEngine()
+    session = module.RealtimeASRSession(engine, {}, TailVad(), spk_tracker=Speaker())
+    session.add_audio(np.ones(32000, dtype=np.int16).tobytes())
+
+    result = session.decode(is_final=True)
+    assert result["sentences"] == [
+        {"text": "hello", "start": 100, "end": 700, "spk": 1},
+        {"text": "hello", "start": 1000, "end": 2000, "spk": 2},
+    ]
+    assert assigned == [(9600, 0.1, 0.7), (16000, 1.0, 2.0)]
+    assert engine.input_lengths == [9600, 16000]
+    assert session.vad.current_speech_start is None
+    assert len(session.audio_buffer) == 0
 
 
 def test_speaker_history_and_identity_state_have_hard_limits(monkeypatch):

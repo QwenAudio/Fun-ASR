@@ -350,19 +350,25 @@ class RealtimeASRSession:
             new_confirmed = self.vad.feed(torch.from_numpy(audio_float).float(), is_final=False)
 
             for seg in new_confirmed:
-                seg_text = self._decode_segment(seg)
-                self.prev_text = ""
-                if not seg_text.strip():
-                    continue
-                self.locked_sentences.append({"text": seg_text, "start": int(seg[0]), "end": int(seg[1])})
-                if self.spk_tracker:
-                    s0 = int(seg[0] * self.sample_rate / 1000)
-                    s1 = min(int(seg[1] * self.sample_rate / 1000), self.total_samples)
-                    segment_audio = self._slice_audio(s0, s1).copy()
-                    self.spk_tracker.assign_streaming(segment_audio, seg[0]/1000, seg[1]/1000, self.locked_sentences[-1])
-                logger.info(f"Locked: [{seg[0]}-{seg[1]}ms] \"{seg_text[:40]}\"")
+                self._lock_segment(*seg)
 
         self._compact_audio_buffer()
+
+    def _lock_segment(self, start_ms, end_ms):
+        """Use the same transcript and speaker path for live and final segments."""
+        text = self._decode_segment([start_ms, end_ms])
+        self.prev_text = ""
+        if not text.strip():
+            return
+
+        sentence = {"text": text, "start": int(start_ms), "end": int(end_ms)}
+        if self.spk_tracker:
+            start = int(start_ms * self.sample_rate / 1000)
+            end = int(end_ms * self.sample_rate / 1000)
+            audio = self._slice_audio(start, end).copy()
+            self.spk_tracker.assign_streaming(audio, start_ms / 1000, end_ms / 1000, sentence)
+        self.locked_sentences.append(sentence)
+        logger.info(f'Locked: [{start_ms}-{end_ms}ms] "{text[:40]}"')
 
     def _slice_audio(self, start_sample, end_sample):
         local_start = max(0, start_sample - self.audio_buffer_start_sample)
@@ -393,18 +399,17 @@ class RealtimeASRSession:
 
     @torch.no_grad()
     def decode(self, is_final=False):
-        if self.total_samples < self.chunk_samples:
-            if is_final:
-                self._release_audio_buffer()
+        if not is_final and self.total_samples < self.chunk_samples:
             return self._build_response(is_final)
 
         if is_final:
+            end_ms = int(self.total_samples * 1000 / self.sample_rate)
+            # Flush delayed signals before falling back to an open utterance.
+            # The silence used to flush VAD is not part of the recording.
+            for start, end in self.vad.finalize():
+                self._lock_segment(start, min(end, end_ms))
             if self.vad.current_speech_start is not None:
-                end_ms = int(self.total_samples * 1000 / self.sample_rate)
-                seg = [self.vad.current_speech_start, end_ms]
-                seg_text = self._decode_segment(seg)
-                if seg_text.strip():
-                    self.locked_sentences.append({"text": seg_text, "start": int(seg[0]), "end": int(seg[1])})
+                self._lock_segment(self.vad.current_speech_start, end_ms)
                 self.vad.current_speech_start = None
 
             if self.spk_tracker and self.locked_sentences:
