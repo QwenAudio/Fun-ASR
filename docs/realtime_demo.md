@@ -35,4 +35,17 @@ python client_python.py --server "$SERVER" --file "$AUDIO" --response-timeout 60
 - 出错或超时是非零退出。先核对协议、端口和服务日志；服务在 `STOP` 后可能仍在解码，不要无条件重发同一录音。手动中断文件模式也不算成功。
 - `--file` 和 `--mic` 只能选一个。文件模式不需要麦克风权限；只有在用户明确授权录音时才选麦克风模式。有浏览器交互需求时可另看 [浏览器客户端](../client_mic.html)。
 
-客户端协议由生成的 WAV 和本地 WebSocket 回复测试覆盖；这些测试不测识别准确率或服务延迟。服务端的连接保活参数 `--ws-ping-interval` 和 `--ws-ping-timeout` 与上述文件结果超时是不同的设置，详见[服务端源码](../serve_realtime_ws.py)。
+## 用麦克风录音并拿到最后一句
+
+先用上面的文件确认服务可用。麦克风模式会将声音实时发送给指定服务。请先取得录音和传输许可，确认 `SERVER` 指向可信地址。在同一客户端环境里，准备好系统的 PortAudio 库和支持 16 kHz 单声道输入的默认设备，再运行以下命令。
+
+```bash
+python -m pip install sounddevice
+python client_python.py --server "$SERVER" --mic --response-timeout 60
+```
+
+看到 `Recording...` 后说一句话，按一次 **Ctrl+C** 停止录音。客户端会关闭输入设备、发完已采集的音频，再发送一次 `STOP`。等到 `Done.` 再读取最后的句子。等待最终结果时再次中断会退出，可能拿不到末句。
+
+如果显示 `0 sentences`，说明服务返回了空列表。先检查默认输入设备和音量。如果显示 `Microphone session failed`，请根据提示检查启动确认、热词确认或最终结果。超时参数的含义与文件模式相同，不限制录音时长。
+
+客户端测试用生成的 WAV、模拟录音回调和本地 WebSocket 回复检查协议，不测真实设备、识别准确率或服务延迟。服务端的连接保活参数 `--ws-ping-interval` 和 `--ws-ping-timeout` 与上述结果超时是不同的设置，详见[服务端源码](../serve_realtime_ws.py)。
