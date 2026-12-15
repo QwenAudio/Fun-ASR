@@ -27,6 +27,8 @@ Online Experience:
 
 [Runnable examples](examples/README.md) cover quickstart inference, direct inference, speaker diarization, vLLM batch inference, and the streaming SDK.
 
+[Save a WebSocket transcript as SRT, WebVTT or JSON](docs/realtime_demo_en.md) and jump to clips in the original recording.
+
 </div>
 
 |                                                                           Model Name                                                                            |                                                                                                                                                                                                       Task Details                                                                                                                                                                                                       |         Training Data          | Parameters |
@@ -322,9 +324,12 @@ python serve_realtime_ws.py --port 10095 --language 中文 --tensor-parallel-siz
 # Browser client
 open client_mic.html
 
-# Python client
-python client_python.py --server ws://localhost:10095 --mic
+# File client in another terminal with the authorized local service running
+python client_python.py --server ws://127.0.0.1:10095 --file runtime/llama.cpp/tests/sample.wav --output meeting.srt
 ```
+
+See the [file and microphone guide](docs/realtime_demo_en.md) for client setup,
+export options and how to check for a complete response.
 
 **WebSocket Protocol:**
 ```
