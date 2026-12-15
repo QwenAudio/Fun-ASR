@@ -174,6 +174,7 @@ def main():
 
     model = AutoModel(
         model=model_dir,
+        hub="hf",
         trust_remote_code=True,
         vad_model="fsmn-vad",
         vad_kwargs={"max_single_segment_time": 30000},
@@ -256,7 +257,7 @@ from model import FunASRNano
 
 def main():
     model_dir = "FunAudioLLM/Fun-ASR-Nano-2512"
-    m, kwargs = FunASRNano.from_pretrained(model=model_dir, device="cuda:0")
+    m, kwargs = FunASRNano.from_pretrained(model=model_dir, hub="hf", device="cuda:0")
     m.eval()
 
     wav_path = f"{kwargs['model_path']}/example/zh.mp3"
