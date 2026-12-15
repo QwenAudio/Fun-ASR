@@ -4,6 +4,7 @@ import asyncio
 import importlib.util
 import json
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import sys
@@ -151,7 +152,9 @@ def test_response_deadline_must_be_finite_and_positive(value):
     (["--channel", "2"], (3111, 2001, 32767, -32768)),
     (["--channel", "mix"], (1556, 501, 32767, -32768)),
 ])
-def test_stereo_file_sends_selected_pcm(tmp_path, flags, expected):
+@pytest.mark.parametrize("backend", [[], pytest.param(["--ffmpeg"], marks=pytest.mark.skipif(
+    not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="needs FFmpeg"))])
+def test_stereo_file_sends_selected_pcm(tmp_path, flags, expected, backend):
     audio = tmp_path / "call.wav"
     with wave.open(str(audio), "wb") as f:
         f.setparams((2, 2, 16000, 0, "NONE", ""))
@@ -173,7 +176,7 @@ def test_stereo_file_sends_selected_pcm(tmp_path, flags, expected):
             url = f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}"
             proc = await asyncio.create_subprocess_exec(
                 sys.executable, str(CLIENT), "--server", url, "--file", str(audio),
-                "--response-timeout", "2", *flags,
+                "--response-timeout", "2", *flags, *backend,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
             )
             try:
@@ -345,3 +348,178 @@ def test_export_rejects_nonfinal_and_decreasing_cues(client, tmp_path):
         assert not out.exists()
     client.save_final(out, result, True)
     assert "&lt;b&gt; &amp; --&gt;" in out.read_text(encoding="utf-8")
+
+
+MEDIA = CLIENT.parent / "examples" / "media_captions.py"
+with_ffmpeg = pytest.mark.skipif(
+    not (shutil.which("ffmpeg") and shutil.which("ffprobe")),
+    reason="media tests need ffmpeg and ffprobe",
+)
+
+
+def run_media(*args, ok=True):
+    result = subprocess.run([sys.executable, str(MEDIA), *args], timeout=20,
+                            capture_output=True, text=True)
+    assert "Traceback" not in result.stderr, result.stderr
+    assert (result.returncode == 0) == ok, (result.stdout, result.stderr)
+    return result.stderr
+
+
+def test_media_prepare_requires_local_files(tmp_path):
+    output = tmp_path / "clip.wav"
+    err = run_media("prepare", "https://example.invalid/voice.mp4", output, ok=False)
+    assert "local file" in err and not output.exists()
+    output.write_bytes(b"keep")
+    run_media("prepare", CLIENT.parent / "runtime/llama.cpp/tests/sample.wav", output, ok=False)
+    assert output.read_bytes() == b"keep"
+
+
+@pytest.mark.parametrize("args", [["--mic", "--ffmpeg"], ["--file", "x", "--audio-track", "2"]])
+def test_ffmpeg_cli_rejects_ambiguous_options(args):
+    result = subprocess.run([sys.executable, str(CLIENT), *args], capture_output=True, timeout=10)
+    assert result.returncode == 2 and b"requires" in result.stderr and b"--ffmpeg" in result.stderr
+    assert b"Connecting" not in result.stdout
+
+
+def test_media_default_decode_error_has_a_local_next_step(tmp_path):
+    bad = tmp_path / "bad.mp4"
+    bad.write_bytes(b"not media")
+    result = subprocess.run([sys.executable, str(CLIENT), "--file", bad], timeout=10,
+                            capture_output=True, text=True)
+    assert result.returncode == 1
+    assert "Traceback" not in result.stderr and "--ffmpeg" in result.stderr
+    assert "Connecting" not in result.stdout
+
+
+def ffmpeg(*args):
+    return subprocess.check_output(["ffmpeg", "-v", "error", "-nostdin", "-n", *args], timeout=15)
+
+
+def video_input(folder, seconds):
+    path = folder / "black.yuv"
+    path.write_bytes(bytes(64 * 48 * 3 // 2 * 25 * seconds))
+    return ["-f", "rawvideo", "-video_size", "64x48", "-pix_fmt", "yuv420p",
+            "-framerate", "25", "-i", path]
+
+
+def audio_input(folder, name, seconds, sample, rate=48000):
+    path = folder / (name + ".wav")
+    with wave.open(str(path), "wb") as w:
+        w.setparams((len(sample), 2, rate, 0, "NONE", ""))
+        w.writeframes(struct.pack("<" + "h" * len(sample), *sample) * int(seconds * rate))
+    return ["-i", path]
+
+
+@with_ffmpeg
+@pytest.mark.parametrize("channel,enabled", [([], False), (["--channel", "2"], True),
+                                             (["--channel", "mix"], True)])
+def test_media_stereo_selection_and_leading_silence(tmp_path, channel, enabled):
+    video = tmp_path / "有 空格.mkv"
+    out = tmp_path / "speech.wav"
+    ffmpeg(*video_input(tmp_path, 1), "-itsoffset", "0.25",
+           *audio_input(tmp_path, "stereo", 0.5, (0, 16384)),
+           "-c:v", "ffv1", "-c:a", "pcm_s16le", video)
+    run_media("prepare", video, out, *channel)
+    with wave.open(str(out)) as w:
+        assert (w.getnchannels(), w.getframerate(), w.getsampwidth()) == (1, 16000, 2)
+        assert w.readframes(3900) == bytes(7800)
+        w.setpos(5000)
+        sample, = struct.unpack("<h", w.readframes(1))
+        assert sample == (8192 if "mix" in channel else 16384 if enabled else 0)
+
+
+@with_ffmpeg
+def test_media_track_selection_and_no_network_on_failure(tmp_path):
+    recording = tmp_path / "memo.m4a"
+    ffmpeg(*audio_input(tmp_path, "quiet", 1, (0,), 44100),
+           *audio_input(tmp_path, "voice", 1, (9000,), 44100), "-map", "0:a", "-map", "1:a",
+           "-c:a", "aac", recording)
+    for track in (1, 2):
+        out = tmp_path / f"{track}.wav"
+        run_media("prepare", recording, out, "--audio-track", str(track))
+        with wave.open(str(out)) as w:
+            assert w.getnframes() == 16000
+            assert any(w.readframes(16000)) == (track == 2)
+    for flags in (["--audio-track", "3"], ["--channel", "2"], ["--channel", "mix"]):
+        out = tmp_path / "never.wav"
+        run_media("prepare", recording, out, *flags, ok=False)
+        assert not out.exists()
+        r = subprocess.run([sys.executable, str(CLIENT), "--ffmpeg", "--file", recording, *flags],
+                           capture_output=True, text=True, timeout=15)
+        assert r.returncode and "Connecting" not in r.stdout and "Traceback" not in r.stderr
+
+
+@with_ffmpeg
+@pytest.mark.parametrize("suffix", ["mp4", "mkv"])
+@pytest.mark.parametrize("ext", ["srt", "vtt"])
+def test_media_mux_preserves_packets_and_cues(tmp_path, client, suffix, ext):
+    video = tmp_path / "before.mp4"
+    out = tmp_path / f"after.{suffix}"
+    track = tmp_path / f"words.{ext}"
+    ffmpeg(*video_input(tmp_path, 2), *audio_input(tmp_path, "left", 2, (5000,)),
+           "-c:v", "mpeg4", "-c:a", "aac", video)
+    rows = [dict(start=10, end=901, text="欢迎"), dict(start=1203, end=2000, text="Ready?")]
+    track.write_text(client.render_export(rows, "." + ext), encoding="utf-8")
+    run_media("mux", video, track, out)
+    def packets(path, stream):
+        return ffmpeg("-i", path, "-map", "0:" + stream, "-c", "copy", "-f", "data", "-")
+
+    for stream in ("a:0", "v:0"):
+        assert packets(video, stream) == packets(out, stream)
+    # Read stored presentation times. A negative AAC priming packet can make
+    # a second FFmpeg invocation move every stream forward without -copyts.
+    captions = ffmpeg("-copyts", "-i", out, "-map", "0:s:0", "-f", "srt", "-").decode()
+    for path in (video, out):
+        start = subprocess.check_output([
+            "ffprobe", "-v", "error", "-select_streams", "v:0",
+            "-show_entries", "stream=start_time", "-of", "csv=p=0", path,
+        ], timeout=10)
+        assert float(start) == 0.0
+    assert captions.strip() == client.render_export(rows, ".srt").strip()
+    run_media("mux", video, track, out, ok=False)
+    for bad in ("", "not subtitles", client.render_export(rows[::-1], ".srt"),
+                client.render_export([rows[0], rows[0]], ".srt"),
+                client.render_export([dict(rows[0], end=3000)], ".srt")):
+        bad_track = tmp_path / "bad.srt"
+        bad_track.write_text(bad, encoding="utf-8")
+        rejected = tmp_path / "bad.mkv"
+        run_media("mux", video, bad_track, rejected, ok=False)
+        assert not rejected.exists()
+
+
+@with_ffmpeg
+def test_media_remux_retains_existing_track(tmp_path, client):
+    original = tmp_path / "slides.mkv"
+    ffmpeg(*video_input(tmp_path, 2), "-c:v", "ffv1", original)
+    for n in (1, 2):
+        track = tmp_path / f"{n}.srt"
+        rows = [dict(start=250, end=1500, text=f"Track {n}")]
+        track.write_text(client.render_export(rows, ".srt"), encoding="utf-8")
+        output = tmp_path / f"{n}.mkv"
+        run_media("mux", original, track, output)
+        original = output
+    for n in (1, 2):
+        raw = ffmpeg("-i", original, "-map", f"0:s:{n - 1}", "-f", "srt", "-")
+        assert raw.decode().strip() == (tmp_path / f"{n}.srt").read_text().strip()
+
+
+@with_ffmpeg
+def test_media_quickstart(tmp_path):
+    source = MEDIA.with_name("reading.mp4")
+    track = source.with_suffix(".srt")
+    out = tmp_path / "watch.mp4"
+    wav = tmp_path / "listen.wav"
+    run_media("prepare", source, wav)
+    with wave.open(str(wav)) as w:
+        assert w.getnframes() == 9 * 16000
+    run_media("mux", source, track, out)
+    assert ffmpeg("-copyts", "-i", out, "-map", "0:s:0", "-f", "srt", "-").decode().strip() == (
+        track.read_text(encoding="utf-8").strip()
+    )
+
+
+def test_media_cli_handles_missing_tools(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", str(tmp_path))
+    out = tmp_path / "audio.wav"
+    err = run_media("prepare", MEDIA.with_name("reading.mp4"), out, ok=False)
+    assert "Install FFmpeg" in err and not out.exists()

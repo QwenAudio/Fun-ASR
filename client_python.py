@@ -16,6 +16,9 @@ Usage:
     # Save just the final sentences
     python client_python.py --file audio.wav --output captions.srt
 
+    # Decode a local video with FFmpeg before connecting
+    python client_python.py --ffmpeg --file meeting.mp4 --output meeting.srt
+
     # With hotwords
     python client_python.py --server ws://localhost:10095 --file audio.wav --hotwords "张三,李四,北京"
 
@@ -31,6 +34,7 @@ import math
 import os
 from pathlib import Path
 import signal
+import subprocess
 import sys
 import tempfile
 
@@ -163,13 +167,30 @@ async def run_file(args):
         print("Please install soundfile: pip install soundfile")
         sys.exit(1)
 
-    audio, sr = sf.read(args.file)
+    try:
+        if args.ffmpeg:
+            # Reuse the standalone converter and delete the WAV before connecting.
+            converter = Path(__file__).resolve().parent / "examples" / "media_captions.py"
+            with tempfile.TemporaryDirectory() as temp:
+                wav = Path(temp) / "speech.wav"
+                subprocess.run([sys.executable, str(converter), "prepare",
+                                str(Path(args.file).absolute()), str(wav),
+                                "--audio-track", str(args.audio_track),
+                                "--channel", args.channel or "1"], check=True)
+                audio, sr = sf.read(wav)
+        else:
+            audio, sr = sf.read(args.file)
+    except subprocess.CalledProcessError as exc:
+        raise SessionError("FFmpeg preparation failed before upload") from exc
+    except (OSError, RuntimeError) as exc:
+        raise SessionError("cannot read the local file. For MP4 or M4A, install FFmpeg "
+                           "and try --ffmpeg with the full checkout") from exc
     if len(audio) == 0:
         raise SessionError("input contains no audio frames")
     # Select before resampling. Preserve the first-channel default so an
     # existing command never starts transmitting another channel silently.
     channels = 1 if audio.ndim == 1 else audio.shape[1]
-    selection = args.channel or "1"
+    selection = "1" if args.ffmpeg else (args.channel or "1")
     if selection == "mix":
         if channels != 2:
             raise SessionError("--channel mix needs exactly two channels")
@@ -371,6 +392,9 @@ def main():
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--mic", action="store_true", help="Use microphone input")
     source.add_argument("--file", type=str, help="Audio file to transcribe")
+    parser.add_argument("--ffmpeg", action="store_true",
+                        help="Decode local media with FFmpeg before connecting (file only)")
+    parser.add_argument("--audio-track", type=int, help="Audio track for --ffmpeg, starting at 1")
     parser.add_argument("--channel", choices=("1", "2", "mix"),
                         help="File only. Send channel 1 (default), 2, or the stereo average (mix)")
     parser.add_argument("--response-timeout", type=positive_seconds, default=60.0, metavar="SECONDS",
@@ -381,6 +405,11 @@ def main():
     parser.add_argument("--output", type=Path, metavar="PATH",
                         help="Save final sentences to a new .srt, .vtt or .json file")
     args = parser.parse_args()
+    if args.ffmpeg and args.mic:
+        parser.error("--ffmpeg requires --file")
+    if args.audio_track is not None and (not args.ffmpeg or args.audio_track < 1):
+        parser.error("--audio-track requires --ffmpeg and a positive track number")
+    args.audio_track = args.audio_track or 1
     if args.mic and args.channel is not None:
         parser.error("--channel requires --file")
     if args.output is not None:

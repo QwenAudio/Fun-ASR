@@ -7,6 +7,27 @@ package and the official `Fun-ASR-Nano-2512-hf` checkpoint. It includes a tested
 CPU script, local audio, batching, keywords and an [upload notebook](colab/fun_asr_nano_transformers.ipynb).
 This path does not require the FunASR toolkit or repository-local remote code.
 
+## Media example
+
+Try [the nine-second video](reading.mp4) and its [bilingual captions](reading.srt)
+from the repository root with Python 3.12, FFmpeg and ffprobe.
+Choose new output names. These two commands run locally without a model or server.
+
+```bash
+python3 examples/media_captions.py prepare examples/reading.mp4 listen.wav
+python3 examples/media_captions.py mux examples/reading.mp4 examples/reading.srt watch.mp4
+```
+
+Enable the new track in your player. At 3 s and 6 s you should hear the
+noise change and see the label switch. These cues describe the edits.
+[Transcribe a real recording](../docs/realtime_demo_en.md#from-a-phone-recording-or-video-to-subtitles) · [手机录音和视频字幕](../docs/realtime_demo.md#手机录音和视频字幕)
+
+**Audio credit**　[LibriSpeech test-clean](https://www.openslr.org/12/)
+`6930-75918-0000`, read by Nolan Fout. Vassil Panayotov, Guoguo Chen,
+Daniel Povey and Sanjeev Khudanpur. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The first three seconds were repeated with two levels of added noise,
+encoded as AAC and paired with a waveform visualization.
+
 ## FunASR toolkit examples
 
 The remaining scripts use the original toolkit checkpoint and a separate

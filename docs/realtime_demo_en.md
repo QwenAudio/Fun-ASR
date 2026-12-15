@@ -2,6 +2,66 @@
 
 [中文](realtime_demo.md) · [Client](../client_python.py) · [Server setup](vllm_guide.md)
 
+## From a phone recording or video to subtitles
+
+**Try it offline.** From the repository root on Linux, use Python 3.12
+and FFmpeg with `ffprobe` on PATH. The [standalone helper](../examples/media_captions.py)
+needs no Python packages, model or server. Use trusted local files and new
+output names. Start at low volume.
+
+```bash
+python3 examples/media_captions.py prepare examples/reading.mp4 listen.wav
+python3 examples/media_captions.py mux examples/reading.mp4 examples/reading.srt watch.mp4
+```
+
+Play `listen.wav`. The same reading repeats with more noise at 3 s and
+less noise at 6 s. Open `watch.mp4` in a player such as VLC and enable the
+subtitle track. The [three bilingual labels](../examples/reading.srt)
+describe the edits. No recognition took place. [Audio source and license](../examples/README.md#media-example)
+
+**Transcribe your own file.** Follow [client setup](#send-one-recording)
+and confirm that you can share the selected audio with the running server.
+Choose one of these paths.
+
+- **Listen first.** Run `python examples/media_captions.py prepare call.m4a call.wav`.
+  For a video with two audio tracks, append `--audio-track 2` to select the second.
+  Play the WAV before sending it with
+  `python client_python.py --server ws://127.0.0.1:10095 --file call.wav --output call.srt`.
+- **Send directly.** With permission to transmit, use the full checkout.
+  The client decodes to a temporary WAV, reads it into memory and removes it
+  before connecting. The server receives mono 16 kHz PCM16 and any requested hotwords.
+  FFmpeg is only used when you specify `--ffmpeg`.
+
+```bash
+python client_python.py --server ws://127.0.0.1:10095 --ffmpeg --file meeting.mp4 --output meeting.srt
+```
+
+An audio track can hold several channels. Both paths default to track 1,
+channel 1. Use `--channel 2` for the second channel or `--channel mix` to
+average a stereo pair. Check the result for cancellation. Leave enough
+space for the WAV and memory for the entire decoded clip. Try a short file
+first. Supported inputs include M4A, MP4, MOV, MKV, WebM, WAV, FLAC and MP3
+when your FFmpeg build can decode them.
+
+**Put the subtitles back.** After a successful final result, check the
+beginning and end. If the delay is constant, [preview and shift the file
+locally](https://qwenaudio.github.io/qwen-audio-jev/caption-gaps/sync.html#files).
+If your browser cannot play the video, use the prepared WAV for timing.
+Substitute the corrected filename if needed.
+
+```bash
+python examples/media_captions.py mux meeting.mp4 meeting.srt captioned.mp4
+```
+
+Use a nonempty plain UTF-8 SRT or WebVTT from the client with ordered,
+non-overlapping cues. The helper copies all existing streams, including
+other audio and subtitle tracks. Review them and the metadata before sharing.
+It adds a selectable text track and checks the stored words and times.
+Use MP4 for compatible streams or try `captioned.mkv` for Matroska.
+Player support varies. Some players count codec pre-roll differently.
+For complex edits, incompatible codecs, overlapping lines or a failed
+readback, keep the original video and separate captions together.
+
 ## Show captions on a second screen
 
 Save [client_mic.html](../client_mic.html) locally and open it in a desktop

@@ -4,6 +4,36 @@
 
 浏览器和 Python 客户端都对接仓库里的 [WebSocket 服务](../serve_realtime_ws.py)。上传结束后还需等服务端返回终稿。
 
+## 手机录音和视频字幕
+
+**先离线试一次。** 在 Linux 仓库根目录运行下方命令，使用 Python 3.12，确保能从命令行调用 FFmpeg 和 `ffprobe`。[转换脚本](../examples/media_captions.py)只用 Python 标准库，无需模型、服务或联网。请使用可信的本地文件和未占用的输出名，播放前调低音量。
+
+```bash
+python3 examples/media_captions.py prepare examples/reading.mp4 listen.wav
+python3 examples/media_captions.py mux examples/reading.mp4 examples/reading.srt watch.mp4
+```
+
+播放 `listen.wav`。同一句朗读重复三次，第 3 秒起噪声变大，第 6 秒起变小。用 VLC 等播放器打开 `watch.mp4`，在字幕菜单里打开新字幕轨。[中英双语字幕](../examples/reading.srt)描述剪辑变化，使用预设文字，没有运行语音识别。[音频来源与许可](../examples/README.md#media-example)
+
+**转写自己的文件。** 先[准备客户端](#准备客户端)，确认服务正在运行且有权发送录音。下面两种方式任选一种。
+
+- **先试听。** 运行 `python examples/media_captions.py prepare call.m4a call.wav`。如果视频有多条音轨，可加 `--audio-track 2` 选第二轨。试听后再用 `python client_python.py --server ws://127.0.0.1:10095 --file call.wav --output call.srt` 发送。
+- **直接发送。** 确认授权后，在完整仓库中使用下方命令。加上 `--ffmpeg` 才会启用外部解码。客户端将临时 WAV 读入内存，删除临时文件后再连接服务。发送的是 16 kHz 单声道 PCM16 音频和用户指定的热词。
+
+```bash
+python client_python.py --server ws://127.0.0.1:10095 --ffmpeg --file meeting.mp4 --output meeting.srt
+```
+
+一条音轨上可有多个声道。两种方式默认都取第 1 音轨的第 1 声道。`--channel 2` 选第 2 声道，`--channel mix` 取双声道均值。混合前请检查是否会相互抵消。建议先用短文件，预留 WAV 占用的磁盘空间和整段解码音频所需的内存。可处理 M4A、MP4、MOV、MKV、WebM、WAV、FLAC 和 MP3 等格式，实际支持取决于本机 FFmpeg。
+
+**把字幕放回视频。** 收到终稿后核对开头和结尾。固定偏差可以[在浏览器中预览和校准](https://qwenaudio.github.io/qwen-audio-jev/caption-gaps/sync.html?lang=zh#files)。浏览器打不开原视频时，可改用导出的 WAV 校对。调整后把下方字幕名换成校准后的文件名。
+
+```bash
+python examples/media_captions.py mux meeting.mp4 meeting.srt captioned.mp4
+```
+
+使用客户端导出的非空 UTF-8 纯文本 SRT 或 WebVTT，字幕应按时间排序且互不重叠。脚本会复制原有的所有流，包括其他音轨和字幕轨，新增一条可切换的文字字幕，并读回检查文字和时间。分享前检查所有轨道和元数据。原编码兼容 MP4 时可输出 MP4，也可试用 `captioned.mkv`。播放器处理编码预留时间的方式可能不同。遇到复杂剪辑、编码不兼容、字幕重叠或读回校验失败时，请保留原视频和独立字幕文件。
+
 ## 投屏或用 OBS 显示字幕
 
 把 [client_mic.html](../client_mic.html) 保存到本机，用桌面浏览器打开。排练无需模型、录音或联网。
