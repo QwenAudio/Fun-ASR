@@ -146,14 +146,40 @@ pip install -r requirements.txt
 
 # 能力边界
 
-- [x] checkpoint 原生字级时间戳（需区分模型托管源）
-  > 当前 ModelScope `FunAudioLLM/Fun-ASR-Nano-2512` checkpoint 已包含全部 86 个训练后的 `ctc_decoder.*` / `ctc.*` 张量（`model.pt` SHA-256：`81fec8616083c69377f3ceef36aba3655660ee0ca69a5d4a1e9810cd340ca499`），可以输出原生 CTC 时间戳。Hugging Face revision `272c57b82523ada6fd87095e955f8e29100979ab` 仍是旧的纯文本权重（`model.pt` SHA-256：`55ae0d2fee369f0f11cce0795f6927934ad17cf11b278a7e56a51272074160bb`），不含 CTC 张量。使用本仓库当前 `model.py` 与 `funasr>=1.3.26` 时，不完整 checkpoint 会安全关闭 CTC：文本转写继续可用，但不会再返回随机的 60 ms 时间戳。Hugging Face 权重和远程代码同步前，需要原生时间戳请使用 `hub="ms"`。详见 [issue #70](https://github.com/QwenAudio/Fun-ASR/issues/70) 与 [FunASR #3496](https://github.com/modelscope/FunASR/issues/3496)。
+- [x] 原生时间戳
+  > 从 [Hugging Face](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512/tree/ed5c98c5b042d340472622e03ae56e40ff752bb2) (`hub="hf"`) 或 [ModelScope](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-2512) (`hub="ms"`) 下载最新的原生 `FunAudioLLM/Fun-ASR-Nano-2512`。两边都含 86 个训练好的 CTC 张量，`model.pt` 的 SHA-256 为 `81fec8616083c69377f3ceef36aba3655660ee0ca69a5d4a1e9810cd340ca499`。
+  >
+  > 如果缺少 `timestamps`，请将新版下载到新目录并使用当前仓库的 `model.py`。旧版本 [`272c57b82523ada6fd87095e955f8e29100979ab`](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512/tree/272c57b82523ada6fd87095e955f8e29100979ab)（SHA-256 为 `55ae0d2fee369f0f11cce0795f6927934ad17cf11b278a7e56a51272074160bb`）仅支持转写。 [#70](https://github.com/QwenAudio/Fun-ASR/issues/70) · [FunASR #3496](https://github.com/modelscope/FunASR/issues/3496)
 - [ ] checkpoint 原生说话人分离
   > Fun-ASR-Nano 和 Fun-ASR-MLT-Nano 本身不输出说话人标签；需在 FunASR 中组合独立的 `fsmn-vad` 与 `cam++` 模型。
   > 如需一次完成转写、时间戳和匿名说话人标签，可使用第三方 OpenMOSS 的 [MOSS-Transcribe-Diarize 部署指南](https://www.funasr.com/deploy/moss-transcribe-diarize.html)。它是独立模型，不是 Fun-ASR-Nano checkpoint 的原生能力。
 - [x] 支持模型训练
 
 # 用法 🛠️
+
+<details>
+<summary>在 CPU 上读取自带日语录音的时间戳</summary>
+
+在仓库根目录运行。每行依次输出文本单元、起止时间（秒）和对齐分数。标点的时长可能为零。示例使用原生 Nano 权重，MLT-Nano、Transformers 和 vLLM 使用各自的模型包。
+
+```python
+from funasr import AutoModel
+
+model = AutoModel(
+    model="FunAudioLLM/Fun-ASR-Nano-2512",
+    hub="hf",
+    trust_remote_code=True,
+    remote_code="./model.py",
+    device="cpu",
+)
+result = model.generate(
+    input=[f"{model.model_path}/example/ja.mp3"], cache={}, batch_size=1, language="日文"
+)
+for item in result[0]["timestamps"]:
+    print(item["token"], item["start_time"], item["end_time"], item["score"])
+```
+
+</details>
 
 ## 推理
 
