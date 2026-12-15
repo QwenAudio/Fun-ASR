@@ -14,12 +14,29 @@ if supported by the server. Switching the interface language does not change
 the hint.
 
 1. Select **Choose audio file** and pick the [six-second WAV](../runtime/llama.cpp/tests/sample.wav).
-2. Select **Send file**. The browser decodes the first channel locally and
+2. Select **Send file**. The browser decodes the selected channel locally and
    sends 16 kHz mono PCM and any selected hotwords to the configured address.
 3. Wait for **Done** and download `transcript.srt`, `transcript.vtt` or
    `transcript.json`. The speaker checkbox affects the screen and JSON.
    Both caption files contain just timing and text. Save your result before
    starting again or trying the sample.
+
+**Only hearing one side of a call?** Choose a file, set **File channel**
+and click **Preview locally**. Start at low volume and press play.
+**Save WAV** keeps a copy of the selected audio as mono 16 kHz PCM16.
+Previewing and saving use no microphone or server and leave previous captions
+available. Choosing a new file resets the selection to channel 1.
+
+| Audio to send | Browser | Python file mode |
+| --- | --- | --- |
+| Mono or left side of stereo | 1 (default) | Omit the option or use `--channel 1` |
+| Right side of stereo | 2 | `--channel 2` |
+| Average of both stereo channels | Mix left and right | `--channel mix` |
+
+Mixing combines both sides into one stream. Send a mix only if both sides
+may be shared. Opposite phases can cancel out, so listen first. Channel 2
+requires at least two channels and mixing requires exactly two. A mismatch
+stops the client before it connects. The microphone cannot use `--channel`.
 
 Use **Start microphone** only with permission to record and transmit.
 The browser requires device access, usually in a secure context. Choose
@@ -53,11 +70,20 @@ python -m pip check
 
 Choose one output before uploading. The following command sends the bundled
 six-second WAV and saves a new subtitle file. For your own recording, replace
-the WAV path. For multichannel files the client takes the first channel.
+the WAV path. The default is channel 1.
 
 ```bash
 python client_python.py --server ws://127.0.0.1:10095 \
   --file runtime/llama.cpp/tests/sample.wav --output meeting.srt
+```
+
+For the right side of an authorized stereo recording named `call.wav`,
+use this command instead. To send both sides together, replace `2`
+with `mix` and choose another unused output name.
+
+```bash
+python client_python.py --server ws://127.0.0.1:10095 \
+  --file call.wav --channel 2 --output right.srt
 ```
 
 Wait for `Done.` and exit status 0. Open the subtitles with the original recording.
@@ -102,9 +128,10 @@ no detected speech.
 ## Replay low-rated clips
 
 Use the same mono 16 kHz PCM16 WAV and any one of the three outputs with
-[Qwen-Audio-Jev](https://github.com/QwenAudio/Qwen-Audio-Jev/blob/06e45804628b52eb85532b297de0ae33302023c7/docs/transcript-review.md).
-In that checkout, substitute the paths to the matching files. For a stereo
-source, keep the first channel and preserve the time origin.
+[Qwen-Audio-Jev](https://github.com/QwenAudio/Qwen-Audio-Jev/blob/ecf455eb1b32b90da8e4c84bcf38b4dba29c7e02/docs/transcript-review.md).
+In that checkout, substitute the paths to the matching files. Use the same
+channel selection and time origin. For a browser upload, use the WAV saved
+from the preview. You can also [try three clips online](https://qwenaudio.github.io/qwen-audio-jev/speech-quality/?lang=en).
 
 ```bash
 python examples/review_transcript.py --audio /path/to/meeting.wav \
