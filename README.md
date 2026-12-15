@@ -29,6 +29,8 @@ Online Experience:
 
 [Show live captions on a projector or in OBS](docs/realtime_demo_en.md#show-captions-on-a-second-screen). Rehearse offline with one HTML file.
 
+[Turn a video or phone recording into subtitles](docs/realtime_demo_en.md#from-a-phone-recording-or-video-to-subtitles) · [Try a nine-second clip offline](examples/README.md#media-example)
+
 [Save a WebSocket transcript as SRT, WebVTT or JSON](docs/realtime_demo_en.md) and jump to clips in the original recording.
 
 </div>

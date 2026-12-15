@@ -27,6 +27,8 @@ Fun-ASR 是通义实验室推出的端到端语音识别模型家族，不同 ch
 
 [把实时字幕投到第二块屏幕或叠加到 OBS 画面](docs/realtime_demo.md#投屏或用-obs-显示字幕)。下载一个 HTML 文件即可离线排练。
 
+[从视频或手机录音生成字幕](docs/realtime_demo.md#手机录音和视频字幕) · [九秒样例，离线试用](examples/README.md#media-example)
+
 [把 WebSocket 转写存为 SRT、WebVTT 或 JSON](docs/realtime_demo.md#保存字幕或结构化终稿)，在原录音中定位需要复听的片段。
 
 </div>
