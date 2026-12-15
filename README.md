@@ -125,20 +125,15 @@ pip install -r requirements.txt
 
 ### Run on CPU / edge — llama.cpp / GGUF (no GPU, no Python)
 
-Run Fun-ASR-Nano as a **single self-contained binary** — like [whisper.cpp](https://github.com/ggml-org/whisper.cpp) but for FunASR, with strong Chinese accuracy. Built-in FSMN-VAD, no Python at runtime.
+[Transcribe a six-second sample on Linux x86-64](runtime/llama.cpp/README.md#first-cpu-transcript) with Fun-ASR-Nano. The first run downloads and verifies the [CPU executable](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6), two [GGUF weights](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF) and the clip, about 1.28 GB in total. The [reference transcript](runtime/llama.cpp/tests/golden/nano.txt) is **我想问我在滨海新区有房**.
+
+After setup, rerun offline from the directory containing `nano-cpu`. Replace `sample.wav` with an absolute path to try a short 16 kHz mono WAV of your own.
 
 ```bash
-bash runtime/llama.cpp/download-funasr-model.sh nano ./gguf
-llama-funasr-cli --enc ./gguf/funasr-encoder-f16.gguf -m ./gguf/qwen3-0.6b-q8_0.gguf -a audio.wav --vad ./gguf/fsmn-vad.gguf
+(cd nano-cpu && ./llama-funasr-cli --enc funasr-encoder-f16.gguf -m qwen3-0.6b-q8_0.gguf -a sample.wav)
 ```
 
-`fsmn-vad.gguf` is hosted in the shared [FunAudioLLM/fsmn-vad-GGUF](https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF) repo, not inside the Nano GGUF repo. The `nano` downloader above fetches it automatically; to fetch only VAD from the Hugging Face UI/CLI, use:
-
-```bash
-hf download FunAudioLLM/fsmn-vad-GGUF --include "*.gguf" --local-dir ./gguf
-```
-
-**Prebuilt binaries:** [Releases](https://github.com/QwenAudio/Fun-ASR/releases) · **Download & quickstart:** [funasr.com/llama-cpp](https://www.funasr.com/llama-cpp.html) · **GGUF:** [Nano encoder/LLM](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF) · [FSMN-VAD](https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF) · **Docs & benchmarks:** [runtime/llama.cpp/](./runtime/llama.cpp/)
+[Other platforms](https://www.funasr.com/llama-cpp.html) · [Long recordings](runtime/llama.cpp/README.md#long-recordings-and-alternate-weights) · [FSMN-VAD weights](https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF) · [Build and benchmarks](runtime/llama.cpp/)
 
 ### Using funasr for inference
 

@@ -159,20 +159,15 @@ pip install -r requirements.txt
 
 ### CPU / 边缘设备运行 — llama.cpp / GGUF（无 GPU、无 Python 运行时）
 
-Fun-ASR-Nano 可作为单个自包含二进制运行，类似 [whisper.cpp](https://github.com/ggml-org/whisper.cpp)，内置 FSMN-VAD，适合离线 CPU/边缘部署。
+[用 Linux x86-64 的 CPU 转写六秒普通话录音](runtime/llama.cpp/README.md#first-cpu-transcript)。首次运行会下载并校验 [CPU 程序](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6)、两份 [GGUF 权重](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF)和录音，合计约 1.28 GB。[参考转写](runtime/llama.cpp/tests/golden/nano.txt)为 **我想问我在滨海新区有房**。
+
+完成以上步骤后，在 `nano-cpu` 的上级目录中执行下方命令即可离线转写。要试自己的短录音，可将 `sample.wav` 换成 16 kHz 单声道 WAV 文件的绝对路径。
 
 ```bash
-bash runtime/llama.cpp/download-funasr-model.sh nano ./gguf
-llama-funasr-cli --enc ./gguf/funasr-encoder-f16.gguf -m ./gguf/qwen3-0.6b-q8_0.gguf -a audio.wav --vad ./gguf/fsmn-vad.gguf
+(cd nano-cpu && ./llama-funasr-cli --enc funasr-encoder-f16.gguf -m qwen3-0.6b-q8_0.gguf -a sample.wav)
 ```
 
-`fsmn-vad.gguf` 独立发布在共享的 [FunAudioLLM/fsmn-vad-GGUF](https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF) 仓库中，不在 Nano GGUF 仓库内。上面的 `nano` 下载脚本会自动拉取；如果只想单独下载 VAD 文件，可使用：
-
-```bash
-hf download FunAudioLLM/fsmn-vad-GGUF --include "*.gguf" --local-dir ./gguf
-```
-
-**预编译二进制：** [Releases](https://github.com/QwenAudio/Fun-ASR/releases) · **下载与快速开始：** [funasr.com/llama-cpp](https://www.funasr.com/llama-cpp.html) · **GGUF：** [Nano encoder/LLM](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF) · [FSMN-VAD](https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF) · **文档与 benchmark：** [runtime/llama.cpp/](./runtime/llama.cpp/)
+[其他平台](https://www.funasr.com/llama-cpp.html) · [长录音分段](runtime/llama.cpp/README.md#long-recordings-and-alternate-weights) · [FSMN-VAD 权重](https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF) · [编译与性能测试](runtime/llama.cpp/)
 
 ### 使用 funasr 推理
 
