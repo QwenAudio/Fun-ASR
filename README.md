@@ -27,6 +27,8 @@ Online Experience:
 
 [Runnable examples](examples/README.md) cover quickstart inference, direct inference, speaker diarization, vLLM batch inference, and the streaming SDK.
 
+[Show live captions on a projector or in OBS](docs/realtime_demo_en.md#show-captions-on-a-second-screen). Rehearse offline with one HTML file.
+
 [Save a WebSocket transcript as SRT, WebVTT or JSON](docs/realtime_demo_en.md) and jump to clips in the original recording.
 
 </div>

@@ -2,6 +2,36 @@
 
 [中文](realtime_demo.md) · [Client](../client_python.py) · [Server setup](vllm_guide.md)
 
+## Show captions on a second screen
+
+Save [client_mic.html](../client_mic.html) locally and open it in a desktop
+browser. You can rehearse without a model, audio or internet access.
+
+1. Choose **Try offline sample**, then **Open captions**. Allow the pop-up.
+   **Fun-ASR Captions** shows three preset lines one by one. The English
+   question appears at 2.6 s and the final Chinese line at 5.5 s. Click
+   **Try offline sample** again to replay. Save any real transcript first.
+2. Move **Fun-ASR Captions** to the projector. For OBS Studio, try **Window
+   Capture** on that window alone. Crop out browser controls. For an overlay,
+   select **Green screen** on the main page and key out green in the capture.
+   Check a private preview before going live. If the browser opens a tab,
+   move it to a separate window. Use a font that covers the expected languages.
+3. For real speech, follow the [connection steps](#try-captions-in-a-browser).
+   Opening the caption window during transcription shows the latest sentence.
+   If the window is already open, starting a session blanks it. Choose
+   **Show text** when ready. Only share speech you have permission to show.
+
+The window shows the end of one sentence (up to three lines at normal
+sizes). The last line stays visible after completion. **Hide text** clears
+the view immediately without stopping transcription. **Show drafts** opts
+in to provisional words in amber in place of the latest sentence. They can
+change and never enter the downloads. Every new session resets this option.
+
+The main page retains the server address, file name, speaker labels and
+history. Keep it private. The additional window opens no second connection.
+It clears on failure or cancellation. Closing it leaves transcription and
+downloads available. For the full timed track use the final SRT or WebVTT.
+
 ## Try captions in a browser
 
 Save [client_mic.html](../client_mic.html) locally and open it in your browser.
