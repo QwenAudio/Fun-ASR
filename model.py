@@ -434,15 +434,13 @@ class FunASRNano(nn.Module):
                         sub_str = sub_str[1:]
                         if sub_str.startswith("!"):  # !!: audio sample point
                             sub_str = audio
-                        try:
-                            time1 = time.perf_counter()
-                            data_src = load_audio_text_image_video(
-                                sub_str, fs=frontend.fs, **kwargs
-                            )
-                            time2 = time.perf_counter()
-                            meta_data["load_data"] = f"{time2 - time1:0.3f}"
-                        except Exception as e:
-                            logging.error(f"Loading wav failed! {str(e)}, {traceback.format_exc()}")
+                        # VAD also supplies fs. Decode to the frontend rate and preserve audio_fs.
+                        time1 = time.perf_counter()
+                        data_src = load_audio_text_image_video(
+                            sub_str, **{**kwargs, "fs": frontend.fs}
+                        )
+                        time2 = time.perf_counter()
+                        meta_data["load_data"] = f"{time2 - time1:0.3f}"
 
                         speech, speech_lengths = extract_fbank(
                             data_src,
