@@ -1,4 +1,5 @@
 import ast
+import hashlib
 import unittest
 from pathlib import Path
 
@@ -71,6 +72,29 @@ class RunnableExamplesSmokeTest(unittest.TestCase):
             for snippet in stale_snippets:
                 with self.subTest(readme=readme_path, snippet=snippet):
                     self.assertNotIn(snippet, readme)
+
+    def test_nano_cpu_first_transcript_uses_the_regression_clip(self):
+        runtime = ROOT / "runtime/llama.cpp"
+        guide = (runtime / "README.md").read_text(encoding="utf-8")
+        section = guide.split("## First CPU transcript\n", 1)[-1].split("\n## ", 1)[0]
+        sample = runtime / "tests/sample.wav"
+        expected = (runtime / "tests/golden/nano.txt").read_text(encoding="utf-8").strip()
+        self.assertIn(hashlib.sha256(sample.read_bytes()).hexdigest(), section)
+        self.assertIn(expected, section)
+        command = (
+            "./llama-funasr-cli --enc funasr-encoder-f16.gguf "
+            "-m qwen3-0.6b-q8_0.gguf -a sample.wav"
+        )
+        self.assertIn("tar --no-same-owner -xzf runtime.tar.gz ./llama-funasr-cli", section)
+        self.assertIn(command, section)
+        self.assertNotIn("--vad", section)
+        self.assertNotIn("*.gguf", section)
+        for path in ("README.md", "README_zh.md"):
+            with self.subTest(readme=path):
+                text = (ROOT / path).read_text(encoding="utf-8")
+                self.assertIn("runtime/llama.cpp/README.md#first-cpu-transcript", text)
+                self.assertIn(command, text)
+                self.assertIn(expected, text)
 
     def test_localized_readmes_surface_nano_gguf_edge_path(self):
         required_links = [

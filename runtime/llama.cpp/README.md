@@ -45,19 +45,60 @@ The whole pipeline runs in C++:
 The audio embeddings are fed into the LLM through `llama_decode`'s embedding-input
 path — exactly how llava/mtmd inject vision embeddings.
 
-## Download pre-built GGUF (fastest — no Python ML env)
-```bash
-./download-funasr-model.sh nano                # pulls encoder + Qwen3-0.6B + fsmn-vad GGUF from Hugging Face
-llama-funasr-cli --enc funasr-gguf/funasr-encoder-f16.gguf -m funasr-gguf/qwen3-0.6b-q8_0.gguf \
-    -a audio.wav --vad funasr-gguf/fsmn-vad.gguf
-```
-Pre-converted GGUF: [FunAudioLLM/Fun-ASR-Nano-GGUF](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF) · [fsmn-vad-GGUF](https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF). Or convert yourself: `python convert-funasr-to-gguf.py nano-encoder --wtype f16`.
+## First CPU transcript
 
-`fsmn-vad.gguf` is intentionally published in the separate [FunAudioLLM/fsmn-vad-GGUF](https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF) repo so Nano, SenseVoice, and Paraformer can share the same VAD file. The `nano` command above downloads it automatically; if you are browsing the Hugging Face UI, open the VAD repo directly, or fetch it with:
+Transcribe a [six-second Mandarin recording](tests/sample.wav) on **Linux x86-64**. This uses the [v0.2.6 Linux x64 CPU package](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6), a 469 MB encoder and an 805 MB Q8 decoder. The recording stays local. You can run the example without a GPU, Python or a source checkout.
+
+在 Linux x86-64 上用 CPU 转写[六秒普通话样本](tests/sample.wav)。首次下载约 1.28 GB，之后可离线运行。只需 Bash、curl、tar 和 sha256sum。选择下方指定的通用 CPU 包，其中包含 `llama-funasr-cli`。
+
+Paste this block into Bash in a writable directory. It creates a new `nano-cpu` folder, verifies all four downloads with `sha256sum` and runs the transcription. If the folder already exists, use the offline command below or start from another directory.
+
+在可写目录里用 Bash 执行下方命令。它会新建 `nano-cpu` 目录，校验四个文件并开始转写。如果该目录已存在，可使用下方的离线命令，或换一个目录重新下载。
 
 ```bash
-hf download FunAudioLLM/fsmn-vad-GGUF --include "*.gguf" --local-dir funasr-gguf
+(
+  set -eu
+  mkdir nano-cpu
+  cd nano-cpu
+  release=https://github.com/modelscope/FunASR/releases/download/runtime-llamacpp-v0.2.6
+  weights=https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF/resolve/46e849502a867080d66d351b8dfb1018b607e509
+  source_url=https://raw.githubusercontent.com/QwenAudio/Fun-ASR/815f5568112bae7acd0675115f41203a636d8288
+  curl -fL --retry 2 -o runtime.tar.gz "$release/funasr-llamacpp-linux-x64.tar.gz"
+  curl -fL --retry 2 -o sample.wav "$source_url/runtime/llama.cpp/tests/sample.wav"
+  for file in funasr-encoder-f16.gguf qwen3-0.6b-q8_0.gguf
+  do
+    curl -fL --retry 2 -o "$file" "$weights/$file?download=true"
+  done
+  sha256sum -c - <<'SUMS'
+779967de1c528c2be966bcc47f246e7d3e6fcdb748d9491263062f4120f35e52  runtime.tar.gz
+ea03e1f473ad1618a03da3327a545369cb8f6f06cb0f4115535e5a866167d47e  sample.wav
+f92f91d01a24fbed6c863495b2ee8c6a6788144a02858b75743f0946668de8a2  funasr-encoder-f16.gguf
+819f385dc0e035dccc3d9e7edaf6b7b044b8ba7ace63cbcbf84c7e397eecbf27  qwen3-0.6b-q8_0.gguf
+SUMS
+  tar --no-same-owner -xzf runtime.tar.gz ./llama-funasr-cli
+  ./llama-funasr-cli --enc funasr-encoder-f16.gguf -m qwen3-0.6b-q8_0.gguf -a sample.wav
+)
 ```
+
+Compare the text with the [reference transcript](tests/golden/nano.txt). 这段录音的参考转写是 **我想问我在滨海新区有房**。
+
+To run offline from the same parent directory, use the command below. To try your own short recording, replace `sample.wav` with the full path to a 16 kHz mono WAV file.
+
+回到创建 `nano-cpu` 的目录，运行下方命令即可离线转写。要试自己的短录音，把 `sample.wav` 换成 16 kHz 单声道 WAV 文件的绝对路径。
+
+```bash
+(cd nano-cpu && ./llama-funasr-cli --enc funasr-encoder-f16.gguf -m qwen3-0.6b-q8_0.gguf -a sample.wav)
+```
+
+## Long recordings and alternate weights
+
+For longer recordings, use [FSMN-VAD](https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF) to split speech into segments. Download `fsmn-vad.gguf` into `nano-cpu` and add `--vad fsmn-vad.gguf` to the command inside the parentheses. For example, if you have the Hugging Face CLI installed, run this in the parent directory.
+
+```bash
+hf download FunAudioLLM/fsmn-vad-GGUF fsmn-vad.gguf --local-dir nano-cpu
+```
+
+The [Nano GGUF repository](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF) also offers other decoder sizes. From a checkout of this repository, `bash runtime/llama.cpp/download-funasr-model.sh nano ./gguf` uses the Hugging Face CLI to fetch **all** Nano GGUF variants and the separate VAD model. To convert the encoder yourself, run `python convert-funasr-to-gguf.py nano-encoder --wtype f16` from `runtime/llama.cpp`.
 
 ## Build (standalone, CI-friendly)
 ```bash
