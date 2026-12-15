@@ -2,6 +2,35 @@
 
 [中文](realtime_demo.md) · [Client](../client_python.py) · [Server setup](vllm_guide.md)
 
+## Try captions in a browser
+
+Save [client_mic.html](../client_mic.html) locally and open it in your browser.
+Select **Try offline sample** to download SRT, WebVTT or JSON from three
+preset lines. This works without a server, microphone or model.
+
+For your own audio, confirm the server address and permission to send the
+recording. Select a language hint or a hotword TXT file (one word per line)
+if supported by the server. Switching the interface language does not change
+the hint.
+
+1. Select **Choose audio file** and pick the [six-second WAV](../runtime/llama.cpp/tests/sample.wav).
+2. Select **Send file**. The browser decodes the first channel locally and
+   sends 16 kHz mono PCM and any selected hotwords to the configured address.
+3. Wait for **Done** and download `transcript.srt`, `transcript.vtt` or
+   `transcript.json`. The speaker checkbox affects the screen and JSON.
+   Both caption files contain just timing and text. Save your result before
+   starting again or trying the sample.
+
+Use **Start microphone** only with permission to record and transmit.
+The browser requires device access, usually in a secure context. Choose
+**Finish recording** and wait for the final reply. Connecting, each server
+acknowledgement and the final reply have separate 60-second timeouts.
+A timeout, disconnect before the final reply or cancellation leaves no
+download. Check the service before retrying. An empty final is valid and
+produces an empty SRT file.
+
+## Before you connect
+
 Start with a running, authorized [Fun-ASR WebSocket server](../serve_realtime_ws.py).
 The example assumes a local endpoint on port 10095. The client sends audio
 to that endpoint. Only send recordings you have permission to process.
@@ -86,3 +115,5 @@ This step uses Python alone. It validates the time ranges and counts clips
 from 1 to 30 seconds as `ready`. It cannot verify the words or detect a
 different recording of the same length. The linked guide covers the separate
 weights needed for scoring and how to jump to a clip in the original video.
+
+For the browser regression tests, use Node.js 18+ with `playwright` (including Chromium) and `ws` installed. Run `node --test tests/browser_client.cjs` from the repository root. The tests use loopback, simulated capture and fixed replies without accessing a microphone or running an ASR model.
