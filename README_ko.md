@@ -105,10 +105,37 @@ pip install -r requirements.txt
 
 # 기능 범위
 
-- **타임스탬프(호스팅 소스별 상태)**: 현재 ModelScope의 `FunAudioLLM/Fun-ASR-Nano-2512` 체크포인트에는 학습된 `ctc_decoder.*` / `ctc.*` 텐서 86개가 모두 포함되어 있습니다(`model.pt` SHA-256: `81fec8616083c69377f3ceef36aba3655660ee0ca69a5d4a1e9810cd340ca499`). 반면 Hugging Face revision `272c57b82523ada6fd87095e955f8e29100979ab`는 CTC 텐서가 없는 이전 텍스트 전용 아티팩트입니다(SHA-256: `55ae0d2fee369f0f11cce0795f6927934ad17cf11b278a7e56a51272074160bb`). 이 저장소의 현재 `model.py`를 `funasr>=1.3.26`과 함께 사용하면 불완전한 체크포인트의 CTC를 비활성화하여 텍스트 전사는 유지하되 임의의 60 ms 타임스탬프는 반환하지 않습니다. Hugging Face 가중치와 remote code가 동기화되기 전에는 문자 단위 타임스탬프에 `hub="ms"`를 사용하세요([issue #70](https://github.com/QwenAudio/Fun-ASR/issues/70), [FunASR #3496](https://github.com/modelscope/FunASR/issues/3496)).
+- [x] 토큰별 타임스탬프
+  > [Hugging Face](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512/tree/ed5c98c5b042d340472622e03ae56e40ff752bb2) (`hub="hf"`) 또는 [ModelScope](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-2512) (`hub="ms"`)에서 제공하는 최신 `FunAudioLLM/Fun-ASR-Nano-2512`에는 학습된 CTC 텐서 86개가 모두 포함되어 있습니다. `model.pt`의 SHA-256은 `81fec8616083c69377f3ceef36aba3655660ee0ca69a5d4a1e9810cd340ca499`입니다.
+  >
+  > `timestamps`가 없으면 새 폴더에 다시 다운로드하고 이 저장소의 최신 `model.py`를 사용하세요. 이전 버전 [`272c57b82523ada6fd87095e955f8e29100979ab`](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512/tree/272c57b82523ada6fd87095e955f8e29100979ab)(SHA-256 `55ae0d2fee369f0f11cce0795f6927934ad17cf11b278a7e56a51272074160bb`)은 전사만 지원합니다. [#70](https://github.com/QwenAudio/Fun-ASR/issues/70) · [FunASR #3496](https://github.com/modelscope/FunASR/issues/3496)
 - **화자 분리**: Nano/MLT 체크포인트 자체는 화자 레이블을 출력하지 않습니다. FunASR에서 `fsmn-vad`와 `cam++`를 조합합니다.
 
 # 사용법 🛠️
+
+<details>
+<summary>CPU에서 예제 일본어 음성의 타임스탬프 확인하기</summary>
+
+저장소 루트에서 실행하세요. 각 행은 토큰, 시작 및 종료 시간(초), 정렬 점수를 표시합니다. 문장 부호의 길이는 0초일 수 있습니다. 이 예제는 기본 Nano 모델을 사용합니다. 한국어용 MLT-Nano와 Transformers, vLLM은 각각 별도 패키지를 사용합니다.
+
+```python
+from funasr import AutoModel
+
+model = AutoModel(
+    model="FunAudioLLM/Fun-ASR-Nano-2512",
+    hub="hf",
+    trust_remote_code=True,
+    remote_code="./model.py",
+    device="cpu",
+)
+result = model.generate(
+    input=[f"{model.model_path}/example/ja.mp3"], cache={}, batch_size=1, language="日文"
+)
+for item in result[0]["timestamps"]:
+    print(item["token"], item["start_time"], item["end_time"], item["score"])
+```
+
+</details>
 
 ## 기본 추론
 

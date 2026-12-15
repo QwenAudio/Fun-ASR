@@ -106,10 +106,37 @@ pip install -r requirements.txt
 
 # 機能の境界
 
-- **タイムスタンプ（配布元ごとの状態）**：現在のModelScope版`FunAudioLLM/Fun-ASR-Nano-2512`には、学習済みの`ctc_decoder.*` / `ctc.*`全86テンソルが含まれています（`model.pt` SHA-256：`81fec8616083c69377f3ceef36aba3655660ee0ca69a5d4a1e9810cd340ca499`）。一方、Hugging Face revision `272c57b82523ada6fd87095e955f8e29100979ab`はCTCテンソルを含まない旧テキスト専用版です（SHA-256：`55ae0d2fee369f0f11cce0795f6927934ad17cf11b278a7e56a51272074160bb`）。このリポジトリの現在の`model.py`を`funasr>=1.3.26`と共に使用すると、不完全なcheckpointのCTCを無効化し、転写テキストは返しますが、ランダムな60 msタイムスタンプは返しません。Hugging Faceの重みとremote codeの同期が完了するまでは、文字単位タイムスタンプに`hub="ms"`を使用してください（[issue #70](https://github.com/QwenAudio/Fun-ASR/issues/70)、[FunASR #3496](https://github.com/modelscope/FunASR/issues/3496)）。
+- [x] モデル内蔵のタイムスタンプ
+  > [Hugging Face](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512/tree/ed5c98c5b042d340472622e03ae56e40ff752bb2) (`hub="hf"`) または [ModelScope](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-2512) (`hub="ms"`) で配布している最新版の `FunAudioLLM/Fun-ASR-Nano-2512` には、学習済みの CTC テンソルが 86 個すべて含まれています。`model.pt` の SHA-256 は `81fec8616083c69377f3ceef36aba3655660ee0ca69a5d4a1e9810cd340ca499` です。
+  >
+  > `timestamps` がない場合は、新しいディレクトリに再ダウンロードし、このリポジトリの最新の `model.py` を使ってください。旧版 [`272c57b82523ada6fd87095e955f8e29100979ab`](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512/tree/272c57b82523ada6fd87095e955f8e29100979ab)（SHA-256 は `55ae0d2fee369f0f11cce0795f6927934ad17cf11b278a7e56a51272074160bb`）は文字起こしのみに対応しています。 [#70](https://github.com/QwenAudio/Fun-ASR/issues/70) · [FunASR #3496](https://github.com/modelscope/FunASR/issues/3496)
 - **話者分離**：Nano/MLT checkpoint自体は話者ラベルを出力しません。FunASRで`fsmn-vad`と`cam++`を組み合わせます。
 
 # 使い方 🛠️
+
+<details>
+<summary>付属の日本語音声でタイムスタンプを確認する（CPU）</summary>
+
+リポジトリのルートで実行してください。各行にはトークン、開始時刻と終了時刻（秒）、アライメントスコアが表示されます。句読点の長さは 0 秒になることがあります。この例では Nano のネイティブ版を使います。MLT-Nano、Transformers、vLLM はそれぞれ別のパッケージです。
+
+```python
+from funasr import AutoModel
+
+model = AutoModel(
+    model="FunAudioLLM/Fun-ASR-Nano-2512",
+    hub="hf",
+    trust_remote_code=True,
+    remote_code="./model.py",
+    device="cpu",
+)
+result = model.generate(
+    input=[f"{model.model_path}/example/ja.mp3"], cache={}, batch_size=1, language="日文"
+)
+for item in result[0]["timestamps"]:
+    print(item["token"], item["start_time"], item["end_time"], item["score"])
+```
+
+</details>
 
 ## 基本的な推論
 

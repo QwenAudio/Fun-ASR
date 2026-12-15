@@ -110,14 +110,40 @@ pip install -r requirements.txt
 
 # Giới hạn khả năng
 
-- [x] Dấu thời gian cấp ký tự gốc của checkpoint (phụ thuộc trạng thái checkpoint trên từng hub)
-  > Checkpoint `FunAudioLLM/Fun-ASR-Nano-2512` hiện tại trên ModelScope chứa đầy đủ 86 tensor `ctc_decoder.*` / `ctc.*` đã huấn luyện (`model.pt` SHA-256 `81fec8616083c69377f3ceef36aba3655660ee0ca69a5d4a1e9810cd340ca499`) và tạo ra dấu thời gian CTC gốc. Checkpoint trên Hugging Face ở revision `272c57b82523ada6fd87095e955f8e29100979ab` vẫn là artifact cũ chỉ có văn bản (`model.pt` SHA-256 `55ae0d2fee369f0f11cce0795f6927934ad17cf11b278a7e56a51272074160bb`), không có tensor CTC. Khi dùng `model.py` hiện tại của repository này với `funasr>=1.3.26`, các checkpoint không đầy đủ sẽ được xử lý theo hướng an toàn (fail closed): vẫn phiên âm được, nhưng trường `timestamps` sẽ bị bỏ qua thay vì trả về các căn chỉnh 60 ms ngẫu nhiên. Hãy dùng `hub="ms"` để có dấu thời gian gốc của checkpoint cho đến khi artifact và mã từ xa trên Hugging Face được đồng bộ. Xem [issue #70](https://github.com/QwenAudio/Fun-ASR/issues/70) và [FunASR #3496](https://github.com/modelscope/FunASR/issues/3496).
+- [x] Dấu thời gian cho từng token
+  > Bản `FunAudioLLM/Fun-ASR-Nano-2512` gốc mới nhất trên [Hugging Face](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512/tree/ed5c98c5b042d340472622e03ae56e40ff752bb2) (`hub="hf"`) và [ModelScope](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-2512) (`hub="ms"`) đều có đủ 86 tensor CTC đã huấn luyện. SHA-256 của `model.pt` là `81fec8616083c69377f3ceef36aba3655660ee0ca69a5d4a1e9810cd340ca499`.
+  >
+  > Nếu thiếu `timestamps`, hãy tải lại vào thư mục mới và dùng `model.py` mới nhất của kho mã này. Phiên bản cũ [`272c57b82523ada6fd87095e955f8e29100979ab`](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512/tree/272c57b82523ada6fd87095e955f8e29100979ab) (SHA-256 `55ae0d2fee369f0f11cce0795f6927934ad17cf11b278a7e56a51272074160bb`) chỉ hỗ trợ phiên âm. [#70](https://github.com/QwenAudio/Fun-ASR/issues/70) · [FunASR #3496](https://github.com/modelscope/FunASR/issues/3496)
 - [ ] Phân tách người nói gốc của checkpoint
   > Bản thân Fun-ASR-Nano và Fun-ASR-MLT-Nano không xuất nhãn người nói. Hãy kết hợp chúng trong FunASR với các mô hình riêng `fsmn-vad` và `cam++`, như minh họa bên dưới.
   > Để phân tách người nói ẩn danh kèm phiên âm và dấu thời gian chỉ trong một lần chạy, hãy dùng [hướng dẫn triển khai MOSS-Transcribe-Diarize](https://www.funasr.com/deploy/moss-transcribe-diarize.html) của bên thứ ba OpenMOSS. Đây là một mô hình riêng, không phải tính năng của checkpoint Fun-ASR-Nano.
 - [x] Huấn luyện mô hình
 
 # Cách sử dụng 🛠️
+
+<details>
+<summary>Xem dấu thời gian trên CPU với tệp tiếng Nhật đi kèm</summary>
+
+Chạy từ thư mục gốc của kho mã. Mỗi dòng hiển thị token, thời điểm bắt đầu và kết thúc tính bằng giây cùng điểm căn chỉnh. Dấu câu có thể có thời lượng bằng 0. Ví dụ này dùng Nano gốc. MLT-Nano, Transformers và vLLM có các gói riêng.
+
+```python
+from funasr import AutoModel
+
+model = AutoModel(
+    model="FunAudioLLM/Fun-ASR-Nano-2512",
+    hub="hf",
+    trust_remote_code=True,
+    remote_code="./model.py",
+    device="cpu",
+)
+result = model.generate(
+    input=[f"{model.model_path}/example/ja.mp3"], cache={}, batch_size=1, language="日文"
+)
+for item in result[0]["timestamps"]:
+    print(item["token"], item["start_time"], item["end_time"], item["score"])
+```
+
+</details>
 
 ## Suy luận
 
