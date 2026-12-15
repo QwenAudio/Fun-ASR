@@ -25,6 +25,8 @@ Fun-ASR 是通义实验室推出的端到端语音识别模型家族，不同 ch
 
 [可运行示例脚本](examples/README.md) 覆盖快速上手、直接推理、说话人分离、vLLM 批量推理和 Streaming SDK。
 
+[把 WebSocket 转写存为 SRT、WebVTT 或 JSON](docs/realtime_demo.md#保存字幕或结构化终稿)，在原录音中定位需要复听的片段。
+
 </div>
 
 |                                                                              模型                                                                               |                                                                                                                                                    介绍                                                                                                                                                    |  训练数据  | 参数 |
