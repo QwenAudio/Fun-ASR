@@ -68,11 +68,13 @@ BAC009S0764W0121 甚至出现交易几乎停滞的情况
 BAC009S0916W0489 湖北一公司以员工名义贷款数十员工负债千万
 ```
 
+Mỗi dòng phải bắt đầu bằng một mã mẫu duy nhất. Hai tệp phải có cùng tập mã, nhưng thứ tự các dòng có thể khác nhau. Công cụ bỏ qua dòng trống và ghi kết quả theo thứ tự của danh sách âm thanh. Nếu có mã trùng hoặc thiếu, dòng sai định dạng hay âm thanh không đọc được, công cụ sẽ báo lỗi. Tệp JSONL chỉ được thay thế khi tất cả các mẫu đều được xử lý thành công.
+
 ```
 python tools/scp2jsonl.py \
   ++scp_file=data/train_wav.scp \
   ++transcript_file=data/train_text.txt \
-  ++jsonl_file=data/train_example.jsonl
+  ++jsonl_file=data/train_custom.jsonl
 ```
 
 ## Tinh chỉnh
@@ -83,8 +85,10 @@ Sửa các tham số `audio_encoder_conf.freeze`, `audio_adaptor_conf.freeze` v�
 
 Để biết thêm chi tiết về các tham số, tham khảo: [Huấn luyện và kiểm thử mô hình SenseVoice](https://github.com/modelscope/FunASR/blob/main/docs/tutorial/README.md#Model%20Training%20and%20Testing)
 
-```
-bash finetune.sh
+Dùng lệnh bên dưới để huấn luyện trên dữ liệu vừa chuyển đổi. Nếu có tập kiểm định riêng, hãy chuyển đổi theo cách tương tự và đặt `VAL_DATA` thành đường dẫn đến tệp JSONL của tập đó. Nếu chạy `bash finetune.sh` mà không đặt biến môi trường, chương trình sẽ dùng các tập dữ liệu mẫu đi kèm.
+
+```bash
+TRAIN_DATA="$PWD/data/train_custom.jsonl" bash finetune.sh
 ```
 
 ### Cấu hình khuyến nghị

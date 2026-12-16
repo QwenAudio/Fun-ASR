@@ -68,11 +68,13 @@ BAC009S0764W0121 甚至出现交易几乎停滞的情况
 BAC009S0916W0489 湖北一公司以员工名义贷款数十员工负债千万
 ```
 
+两份清单首列的样本 ID 必须唯一且一一对应，行顺序可以不同。工具忽略空行，按音频清单顺序写入。如果 ID 重复或缺失、行格式错误，或音频无法读取，转换会报错。只有全部样本成功后才会替换目标 JSONL。
+
 ```
 python tools/scp2jsonl.py \
   ++scp_file=data/train_wav.scp \
   ++transcript_file=data/train_text.txt \
-  ++jsonl_file=data/train_example.jsonl
+  ++jsonl_file=data/train_custom.jsonl
 ```
 
 ## 启动训练
@@ -83,8 +85,10 @@ python tools/scp2jsonl.py \
 
 更多参数细节参考：[SenseVoice 模型训练与测试](https://github.com/modelscope/FunASR/blob/main/docs/tutorial/README_zh.md#%E6%A8%A1%E5%9E%8B%E8%AE%AD%E7%BB%83%E4%B8%8E%E6%B5%8B%E8%AF%95)
 
-```
-bash finetune.sh
+使用下方命令训练刚转换的数据。若有独立验证集，可用相同方式转换，再通过 `VAL_DATA` 指定验证集 JSONL 的路径。直接运行 `bash finetune.sh` 时，默认使用仓库自带的训练和验证样例。
+
+```bash
+TRAIN_DATA="$PWD/data/train_custom.jsonl" bash finetune.sh
 ```
 
 ### 推荐配置
