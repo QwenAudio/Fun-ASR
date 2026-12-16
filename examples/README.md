@@ -28,6 +28,11 @@ Daniel Povey and Sanjeev Khudanpur. [CC BY 4.0](https://creativecommons.org/lice
 The first three seconds were repeated with two levels of added noise,
 encoded as AAC and paired with a waveform visualization.
 
+## Local transcription API on CPU
+
+[Start the service with BentoML or OpenLLM](bentoml/) and send an audio file with curl.
+The service uses its own Python environment. [中文指南](bentoml/README_zh.md)
+
 ## FunASR toolkit examples
 
 The remaining scripts use the original toolkit checkpoint and a separate

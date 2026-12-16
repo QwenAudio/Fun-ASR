@@ -25,6 +25,8 @@ Fun-ASR 是通义实验室推出的端到端语音识别模型家族，不同 ch
 
 [可运行示例脚本](examples/README.md) 覆盖快速上手、直接推理、说话人分离、vLLM 批量推理和 Streaming SDK。
 
+[用 BentoML 或 OpenLLM 在 CPU 上启动转写接口](examples/bentoml/README_zh.md)
+
 [把实时字幕投到第二块屏幕或叠加到 OBS 画面](docs/realtime_demo.md#投屏或用-obs-显示字幕)。下载一个 HTML 文件即可离线排练。
 
 [从视频或手机录音生成字幕](docs/realtime_demo.md#手机录音和视频字幕) · [九秒样例，离线试用](examples/README.md#media-example)

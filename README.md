@@ -27,6 +27,8 @@ Online Experience:
 
 [Runnable examples](examples/README.md) cover quickstart inference, direct inference, speaker diarization, vLLM batch inference, and the streaming SDK.
 
+[Serve the transcription API on CPU with BentoML or OpenLLM](examples/bentoml/)
+
 [Show live captions on a projector or in OBS](docs/realtime_demo_en.md#show-captions-on-a-second-screen). Rehearse offline with one HTML file.
 
 [Turn a video or phone recording into subtitles](docs/realtime_demo_en.md#from-a-phone-recording-or-video-to-subtitles) · [Try a nine-second clip offline](examples/README.md#media-example)

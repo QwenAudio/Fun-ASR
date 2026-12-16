@@ -1,7 +1,9 @@
 import ast
 import hashlib
+import runpy
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,6 +62,26 @@ class RunnableExamplesSmokeTest(unittest.TestCase):
             with self.subTest(readme=readme_path):
                 readme = (ROOT / readme_path).read_text(encoding="utf-8")
                 self.assertIn(marker, readme)
+
+    def test_bentoml_loads_nano_only_in_the_worker(self):
+        # The builder imports the service without installing FunASR or fetching weights.
+        bento, starlette, server = Mock(), Mock(), Mock()
+        bento.service.return_value = bento.asgi_app.return_value = lambda cls: cls
+        modules = {
+            "bentoml": bento,
+            "starlette.applications": starlette,
+            "funasr.bin._server_app": server,
+        }
+        with patch.dict("sys.modules", modules):
+            service = runpy.run_path(str(ROOT / "examples/bentoml/service.py"))
+            server.create_app.assert_not_called()
+            service["NanoASR"]()
+            server.create_app.assert_called_once_with(
+                preload_model="fun-asr-nano", hub="hf", device="cpu"
+            )
+            starlette.Starlette.return_value.mount.assert_called_once_with(
+                "/", server.create_app.return_value
+            )
 
     def test_readmes_do_not_show_stale_vllm_api(self):
         stale_snippets = [
