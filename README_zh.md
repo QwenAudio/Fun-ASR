@@ -20,8 +20,9 @@ Fun-ASR 是通义实验室推出的端到端语音识别模型家族，不同 ch
 
 模型仓库：**Fun-ASR-Nano**（[ModelScope](https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-2512)、[HF / Transformers](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512-hf) · [HF / FunASR](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512)） · **Fun-ASR-MLT-Nano**（[ModelScope](https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-MLT-Nano-2512)、[Hugging Face](https://huggingface.co/FunAudioLLM/Fun-ASR-MLT-Nano-2512)）
 
-在线体验：
-[魔搭社区创空间](https://modelscope.cn/studios/FunAudioLLM/Fun-ASR-Nano)，[huggingface space](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano)
+在 [Hugging Face 演示](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano) 中选择 **Chinese · Fun-ASR-Nano** 示例，点击 **Transcribe**。上传自己的录音时，可选择 **Fun-ASR-MLT-Nano** 和对应语言，支持韩语、越南语等 31 种语言。
+
+[魔搭创空间](https://modelscope.cn/studios/FunAudioLLM/Fun-ASR-Nano) 默认使用 **Fun-ASR-Nano**，支持中文（含粤语）、英语和日语。还可选用 SenseVoiceSmall。
 
 [可运行示例脚本](examples/README.md) 覆盖快速上手、直接推理、说话人分离、vLLM 批量推理和 Streaming SDK。
 
