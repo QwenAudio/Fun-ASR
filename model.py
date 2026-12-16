@@ -1,3 +1,4 @@
+import copy
 import logging
 import os
 import random
@@ -526,8 +527,8 @@ class FunASRNano(nn.Module):
     ):
         meta_data = {}
 
-        if kwargs.get("batch_size", 1) > 1:
-            raise NotImplementedError("batch decoding is not implemented")
+        if len(data_in) != 1:
+            raise ValueError("inference_prepare expects a single recording")
 
         contents = self.data_template(data_in[0])
         output = self.data_load_speech(contents, tokenizer, frontend, meta_data=meta_data, **kwargs)
@@ -550,12 +551,12 @@ class FunASRNano(nn.Module):
                 # audio encoder
                 encoder_out, encoder_out_lens = self.encode(speech, speech_lengths)
 
-                # audio_adaptor
-                adaptor_out, adaptor_out_lens = self.audio_adaptor(encoder_out, encoder_out_lens)
-                meta_data["encoder_out"] = encoder_out
-                meta_data["encoder_out_lens"] = encoder_out_lens
-                meta_data["audio_adaptor_out"] = adaptor_out
-                meta_data["audio_adaptor_out_lens"] = adaptor_out_lens
+            # Cached encoder output still needs the adaptor and CTC metadata.
+            adaptor_out, adaptor_out_lens = self.audio_adaptor(encoder_out, encoder_out_lens)
+            meta_data["encoder_out"] = encoder_out
+            meta_data["encoder_out_lens"] = encoder_out_lens
+            meta_data["audio_adaptor_out"] = adaptor_out
+            meta_data["audio_adaptor_out_lens"] = adaptor_out_lens
 
         input_ids = batch["input_ids"]
         source_ids = batch["source_ids"]
@@ -651,12 +652,6 @@ class FunASRNano(nn.Module):
         )
         data_in = [self.generate_chatml(prompt, data) for data in data_in]
 
-        if key is None:
-            key = []
-            for _ in data_in:
-                chars = string.ascii_letters + string.digits
-                key.append("rand_key_" + "".join(random.choice(chars) for _ in range(13)))
-
         return self.inference_llm(
             data_in,
             data_lengths=data_lengths,
@@ -675,6 +670,57 @@ class FunASRNano(nn.Module):
         frontend=None,
         **kwargs,
     ):
+        # AutoModel's VAD path can pass a time budget in ms as batch_size,
+        # even when CPU scheduling delivers just one segment.
+        size = len(data_in)
+        if size == 0:
+            return [], {}
+        if key is None:
+            chars = string.ascii_letters + string.digits
+            key = ["rand_key_" + "".join(random.choice(chars) for _ in range(13)) for _ in data_in]
+        elif isinstance(key, str):
+            key = [key]
+        elif key and isinstance(key[0], (list, tuple)):
+            # AutoModel can wrap the complete key list once per waveform.
+            if len(key[0]) == size and all(group == key[0] for group in key):
+                key = key[0]
+            elif all(isinstance(group, (list, tuple)) and len(group) == 1 for group in key):
+                key = [group[0] for group in key]
+            else:
+                raise ValueError("Expected one key per recording")
+        if len(key) != size:
+            raise ValueError("Expected one key per recording")
+
+        kwargs["batch_size"] = 1
+        if size > 1:
+            if data_lengths is not None and len(data_lengths) != size:
+                raise ValueError("Expected one length per recording")
+            cached = ("audio_embedding", "audio_embedding_lens")
+            if any(name in kwargs for name in cached):
+                if not all(name in kwargs and len(kwargs[name]) == size for name in cached):
+                    raise ValueError("Expected one audio embedding and length per recording")
+            results, timings = [], {}
+            for i, item in enumerate(data_in):
+                options = kwargs.copy()
+                for name in cached:
+                    if name in options:
+                        options[name] = options[name][i : i + 1]
+                for name in ("cache", "llm_kwargs"):
+                    if name in options:
+                        options[name] = copy.deepcopy(options[name])
+                lengths = None if data_lengths is None else data_lengths[i : i + 1]
+                rows, meta = self.inference_llm(
+                    [item], lengths, [key[i]], tokenizer, frontend, **options
+                )
+                if len(rows) != 1:
+                    raise RuntimeError(f"Expected one result for recording {key[i]}")
+                results.extend(rows)
+                # Encoder and adaptor tensors belong to one clip only.
+                for name in ("batch_data_time", "load_data", "extract_feat"):
+                    if name in meta:
+                        timings[name] = timings.get(name, 0.0) + float(meta[name])
+            return results, timings
+
         inputs_embeds, contents, batch, source_ids, meta_data = self.inference_prepare(
             data_in, data_lengths, key, tokenizer, frontend, **kwargs
         )
@@ -687,8 +733,6 @@ class FunASRNano(nn.Module):
             ctc_logits = self.ctc.log_softmax(decoder_out)
 
             b, n, d = encoder_out.size()
-            if isinstance(key[0], (list, tuple)):
-                key = key[0]
             if len(key) < b:
                 key = key * b
             for i in range(b):

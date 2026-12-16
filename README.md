@@ -213,25 +213,34 @@ if __name__ == "__main__":
     main()
 ```
 
-### Faster batch transcription (no vLLM)
+### Transcribe VAD segments with PyTorch
 
-When transcribing long audio or many files on the `funasr` (PyTorch) path, pass
-`batch_size_s` to batch the VAD segments through the LLM decoder together. This
-greatly improves GPU utilization:
+Run this from the repository root. Replace the sample path with a longer
+recording to try several speech segments. `batch_size_s` sets the audio
+duration budget in seconds for grouping VAD segments. FunASR schedules one
+segment at a time on CPU. When several segments arrive together, this
+repository's `model.py` decodes them individually to preserve their order
+and any CTC timestamps.
 
 ```python
+from funasr import AutoModel
+
+model = AutoModel(
+    model="FunAudioLLM/Fun-ASR-Nano-2512",
+    hub="ms",
+    trust_remote_code=True,
+    remote_code="./model.py",
+    vad_model="fsmn-vad",
+    device="cpu",
+)
 res = model.generate(
-    input=[wav_path],
+    input=[f"{model.model_path}/example/zh.mp3"],
     cache={},
     language="中文",
-    itn=True,
-    batch_size_s=120,   # batch VAD segments up to ~120s of audio per LLM call
+    batch_size_s=120,
 )
+print(res[0]["text"])
 ```
-
-On Fun-ASR-Nano-2512 (184 Chinese files / 11,539 s, single H100) this is about
-**1.6x faster** than the default per-segment decoding (RTFx 19.8 -> 31.8) with no
-loss in accuracy. For the highest throughput, use the vLLM path below.
 
 ### Speaker Diarization
 
