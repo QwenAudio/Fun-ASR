@@ -229,7 +229,7 @@ async def run_file(args):
 
 async def stream_session(args, send_chunks, *, recording):
     """Keep a single result reader alive from the first chunk through STOP."""
-    print(f"Connecting to {args.server}...")
+    print("Connecting to WebSocket server...")
 
     async with websockets.connect(args.server, ping_interval=None) as ws:
         async def expect_event(command, expected):
@@ -261,13 +261,14 @@ async def stream_session(args, send_chunks, *, recording):
                         raise SessionError("unexpected final result")
                     return data
                 if data.get("event") == "stopped":
-                    break
+                    raise SessionError("server stopped without a final result")
                 if "is_final" in data and data["is_final"] is not False:
                     raise SessionError("invalid is_final flag")
                 if "sentences" in data:
                     print_result(data, show_spk=args.spk, recording=recording,
                                  finishing=recording and stop_requested)
-            raise SessionError("connection ended without a final result")
+            # A normal WebSocket close doesn't guarantee a final transcript.
+            raise SessionError(f"connection ended without a final result (code={ws.close_code})")
 
         sender = asyncio.create_task(send_audio())
         receiver = asyncio.create_task(recv_results())
@@ -421,8 +422,11 @@ def main():
     mode = "Microphone" if args.mic else "File"
     try:
         asyncio.run(run_mic(args) if args.mic else run_file(args))
-    except ConnectionClosed:
-        sys.exit(f"{mode} session failed: connection closed before completion")
+    except ConnectionClosed as exc:
+        # Without a received close frame the local status is 1006. Don't
+        # display the peer's free-form reason or a raw exception message.
+        code = exc.rcvd.code if exc.rcvd is not None else 1006
+        sys.exit(f"{mode} session failed: connection closed before completion (code={code})")
     except SessionError as exc:
         sys.exit(f"{mode} session failed: {exc}")
     except KeyboardInterrupt:

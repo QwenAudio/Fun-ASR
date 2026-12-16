@@ -55,6 +55,7 @@ def test_interrupted_file_is_not_success(client, monkeypatch):
     ("stopped", 1), ("closed", 1), ("early_final", 1), ("invalid_final", 1),
     ("silent_start", 1), ("silent_final", 1), ("complete", 0), ("empty_transcript", 0),
     ("closed_at_start", 1), ("string_flag", 1), ("partial_only", 1), ("silent_hotwords", 1),
+    ("server_error", 1), ("transport_lost", 1),
 ])
 def test_file_session(tmp_path, case, expected):
     pcm = b"\x01\x02" * 16000
@@ -88,6 +89,13 @@ def test_file_session(tmp_path, case, expected):
                     if sum(isinstance(e, bytes) for e in events) == 1:
                         await ws.send(json.dumps({"is_final": True, "sentences": []}))
                 elif msg == "STOP":
+                    if case == "server_error":
+                        await ws.close(code=1011, reason="PRIVATE-CLOSE-DETAIL")
+                        return
+                    if case == "transport_lost":
+                        ws.transport.abort()
+                        await ws.wait_closed()
+                        return
                     if case == "silent_final":
                         continue
                     if case in ("string_flag", "partial_only"):
@@ -135,6 +143,12 @@ def test_file_session(tmp_path, case, expected):
         assert "Done." not in stdout and "File session" in stderr
     if case.startswith("silent_"):
         assert "timed out" in stderr
+    codes = {"closed_at_start": 1000, "closed": 1000, "server_error": 1011, "transport_lost": 1006}
+    if case in codes:
+        assert f"code={codes[case]}" in stderr
+        assert "PRIVATE-CLOSE-DETAIL" not in stdout + stderr
+    if case == "stopped":
+        assert "code=" not in stderr
     if case == "partial_only":
         assert "Processing file..." in stdout and "Recording..." not in stdout
 

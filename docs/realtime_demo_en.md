@@ -215,6 +215,23 @@ no detected speech.
   `--file PATH`. Install PortAudio and `sounddevice` first. Press Ctrl+C once
   to finish recording, then wait for `Done.`. This mode does not save audio.
 
+## If a connection ends early
+
+If a client loses the connection before the final reply, note the close
+code in the browser or terminal. Compare it with the server's
+`WebSocket closed code=… duration=…s` line. Duration measures the connection,
+not the uploaded audio. A normal close (1000) can still leave an unfinished
+transcript. A close frame without a code gives 1005. Without a close frame
+you may see 1006. Neither identifies the cause. This server sends 1011 if
+the session handler fails. Leave private audio, URLs and transcripts out
+of bug reports.
+
+Check which server you launched. The [script in this repository](../serve_realtime_ws.py)
+enables speaker tracking by default. For a comparison, restart it with
+`--disable-spk`. The default `--ws-ping-timeout` is 120 seconds. Setting it
+to `0` disables that timeout. The separate FunASR service has different
+options. Do not pass `--enable-spk` or `--log-session-stats-interval` to this script.
+
 ## Replay low-rated clips
 
 Use the same mono 16 kHz PCM16 WAV and any one of the three outputs with

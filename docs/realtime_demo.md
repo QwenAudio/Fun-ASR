@@ -151,6 +151,12 @@ python client_python.py --server "$SERVER" --mic --response-timeout 60
 
 如果显示 `0 sentences`，说明服务返回了空列表。先检查默认输入设备和音量。如果显示 `Microphone session failed`，请根据提示检查启动确认、热词确认或最终结果。超时参数的含义与文件模式相同，不限制录音时长。
 
-客户端测试用生成的 WAV、模拟录音回调和本地 WebSocket 回复检查协议，不测真实设备、识别准确率或服务延迟。服务端的连接保活参数 `--ws-ping-interval` 和 `--ws-ping-timeout` 与上述结果超时是不同的设置，详见[服务端源码](../serve_realtime_ws.py)。
+客户端测试用生成的 WAV、模拟录音回调和本地 WebSocket 回复检查协议，不测真实设备、识别准确率或服务延迟。服务端的连接保活参数 `--ws-ping-interval` 和 `--ws-ping-timeout` 与上述结果超时是不同的设置。
 
 浏览器回归测试使用本机回环连接、模拟录音回调和固定回复。在已有 Node.js 18+、`playwright`（含 Chromium）及 `ws` 的测试环境中，从仓库根目录运行 `node --test tests/browser_client.cjs`。测试不访问真实麦克风，不运行识别模型。
+
+## 收到终稿前断线怎么办
+
+记下浏览器或终端显示的关闭码，与服务端的 `WebSocket closed code=… duration=…s` 对照。时长按连接计算，可能与音频长度不同。1000 表示连接正常关闭，仍有可能缺少终稿。1005 表示关闭帧没有携带状态码，1006 表示未收到关闭帧。仅凭这些数字无法判断断线原因。会话处理程序发生异常时，本服务端会发送 1011。反馈问题时请勿附上私人录音、服务地址或转写内容。
+
+先核对启动脚本。[本仓根目录的服务](../serve_realtime_ws.py)默认启用说话人区分，可加 `--disable-spk` 重启作对照。`--ws-ping-timeout` 默认为 120 秒，设为 `0` 可关闭这项超时。另一套 FunASR 服务的 `--enable-spk` 和 `--log-session-stats-interval` 参数不适用于本脚本。
