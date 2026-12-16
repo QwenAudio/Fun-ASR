@@ -90,6 +90,13 @@ python examples/transformers/transcribe.py chinese.wav english.wav --language zh
 python examples/transformers/transcribe.py english.wav --language en --prompt 'A conversation about opening hours.'
 ```
 
+Put **all recordings before** `--keywords`, which takes every following word
+until the next option or `--`. To transcribe two clips with the same hint, use
+`python examples/transformers/transcribe.py first.wav second.wav --keywords London`.
+If a keyword is also the name of a local audio file, put `--` before all inputs,
+as in `python examples/transformers/transcribe.py --keywords second.wav -- first.wav`.
+Only `first.wav` is transcribed in this last command.
+
 Files are read as float32, stereo/multichannel audio is averaged to mono, and
 non-16 kHz audio is explicitly resampled with `soxr_hq`. Original files are not
 modified. This example accepts 1-4 files and at most 60 seconds total. Longer

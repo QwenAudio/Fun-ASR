@@ -1,7 +1,9 @@
 """Native Transformers example for short, authorized recordings; CPU by default."""
 import argparse
 import json
+import os
 from pathlib import Path
+import sys
 
 import numpy as np
 
@@ -59,16 +61,15 @@ def load_audio(path):
     return prepare_audio(audio, sample_rate)
 
 
-def looks_like_audio_path(keyword):
-    """Return whether a keyword has a path separator or an audio suffix."""
+def looks_like_audio_path(keyword, *, has_files=False):
+    """Require a stronger signal when a local recording is already selected."""
     suffixes = (
         ".wav", ".mp3", ".flac", ".ogg", ".m4a", ".opus", ".aac", ".wma",
     )
-    return (
-        "/" in keyword
-        or "\\" in keyword
-        or keyword.lower().endswith(suffixes)
-    )
+    audio_suffix = keyword.lower().endswith(suffixes)
+    if has_files:
+        return audio_suffix and os.path.isfile(keyword)
+    return "/" in keyword or "\\" in keyword or audio_suffix
 
 
 def main(argv=None):
@@ -80,15 +81,18 @@ def main(argv=None):
     parser.add_argument("--max-new-tokens", type=int, default=256)
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
     parser.add_argument("--dtype", choices=["float32", "bfloat16"], default="float32")
+    argv = sys.argv[1:] if argv is None else argv
     args = parser.parse_args(argv)
     if not 1 <= args.max_new_tokens <= 1024:
         parser.error("--max-new-tokens must be between 1 and 1024")
-    if not args.audio and any(
-        looks_like_audio_path(word) for word in args.keywords or []
+    # An explicit separator keeps even a literal filename usable as a keyword.
+    separated = bool(args.audio) and "--" in argv
+    if not separated and any(
+        looks_like_audio_path(word, has_files=bool(args.audio)) for word in args.keywords or []
     ):
         parser.error(
-            "--keywords consumed a possible audio path. "
-            "Put the file first or use -- before the filename."
+            "--keywords consumed a possible audio path. Put all audio files before --keywords. "
+            "For a literal filename as a keyword, use --keywords name.wav -- recording.wav."
         )
     languages = languages_for_batch(args.language, len(args.audio) or 1)
     audio = [load_audio(path) for path in args.audio]
