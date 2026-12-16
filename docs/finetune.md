@@ -68,11 +68,13 @@ BAC009S0764W0121 甚至出现交易几乎停滞的情况
 BAC009S0916W0489 湖北一公司以员工名义贷款数十员工负债千万
 ```
 
+Use a unique utterance ID in the first column of each file. The two files must contain the same IDs. Row order may differ. Blank lines are ignored and the output follows the audio list. Conversion stops on duplicate or missing IDs, malformed rows, or unreadable audio. It replaces the JSONL only when every recording succeeds.
+
 ```
 python tools/scp2jsonl.py \
   ++scp_file=data/train_wav.scp \
   ++transcript_file=data/train_text.txt \
-  ++jsonl_file=data/train_example.jsonl
+  ++jsonl_file=data/train_custom.jsonl
 ```
 
 ## Finetune
@@ -83,8 +85,10 @@ Set the `freeze` parameter of the modules to be fine-tuned to false(by default, 
 
 For more detailed parameters, refer to: [SenseVoice Model Training and Testing](https://github.com/modelscope/FunASR/blob/main/docs/tutorial/README.md#Model%20Training%20and%20Testing)
 
-```
-bash finetune.sh
+To train on your converted data, use the command below. For a separate validation set, convert it with the same tool and set `VAL_DATA` to its JSONL path. Running `bash finetune.sh` without overrides uses the bundled training and validation examples.
+
+```bash
+TRAIN_DATA="$PWD/data/train_custom.jsonl" bash finetune.sh
 ```
 
 ### Recommended Configuration
