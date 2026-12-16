@@ -148,6 +148,46 @@ def test_keywords_swallowing_audio_are_rejected(keywords, monkeypatch):
     hub.hf_hub_download.assert_not_called()
 
 
+@pytest.mark.parametrize("second", ["second.WAV", "more clips/second.mp3"])
+def test_keywords_cannot_swallow_an_existing_batch_file(second, monkeypatch, tmp_path, capsys):
+    monkeypatch.chdir(tmp_path)
+    path = Path(second)
+    path.parent.mkdir(exist_ok=True)
+    path.touch()
+    decode = Mock(side_effect=AssertionError("must reject before decoding"))
+    monkeypatch.setattr(native, "load_audio", decode)
+    with pytest.raises(SystemExit) as error:
+        native.main(["first.wav", "--keywords", "term", second])
+    assert error.value.code == 2
+    assert "all audio files before --keywords" in capsys.readouterr().err
+    decode.assert_not_called()
+
+
+@pytest.mark.parametrize("files_first", [True, False])
+def test_batch_preserves_keywords_and_input_order(files_first, monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    files = ["first.wav", "second.WAV"]
+    for path in files:
+        Path(path).touch()
+    keywords = ["AC/DC", "营业时间", "release.wav"]
+    if not files_first:
+        keywords.append("second.WAV")
+    args = ["--keywords", *keywords]
+    argv = [*files, *args] if files_first else [*args, "--", *files]
+    decode = Mock(side_effect=[[0.1], [0.2]])
+    monkeypatch.setattr(native, "load_audio", decode)
+    monkeypatch.setitem(sys.modules, "torch", Mock())
+    transformers = Mock()
+    monkeypatch.setitem(sys.modules, "transformers", transformers)
+    request = transformers.AutoProcessor.from_pretrained.return_value.apply_transcription_request
+    request.side_effect = StopIteration
+    with pytest.raises(StopIteration):
+        native.main(argv)
+    assert [call.args[0] for call in decode.call_args_list] == list(map(Path, files))
+    assert request.call_args.kwargs["audio"] == [[0.1], [0.2]]
+    assert request.call_args.kwargs["keywords"] == keywords
+
+
 @pytest.mark.parametrize("argv", [
     ["recording.wav", "--keywords", "OpenAI"],
     ["recording.wav", "--keywords", "开放时间", "营业时间"],
