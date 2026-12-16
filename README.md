@@ -20,8 +20,9 @@ Fun-ASR is a family of end-to-end speech recognition models from Tongyi Lab. Che
 
 Model repositories: **Fun-ASR-Nano** ([ModelScope](https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-2512), [HF / Transformers](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512-hf) · [HF / FunASR](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512)) · **Fun-ASR-MLT-Nano** ([ModelScope](https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-MLT-Nano-2512), [Hugging Face](https://huggingface.co/FunAudioLLM/Fun-ASR-MLT-Nano-2512))
 
-Online Experience:
-[ModelScope Community Space](https://modelscope.cn/studios/FunAudioLLM/Fun-ASR-Nano), [huggingface space](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano)
+[Hugging Face demo (31 languages)](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano) — Select the **Korean · Fun-ASR-MLT-Nano** sample and click **Transcribe**. For uploads, select **Fun-ASR-MLT-Nano** and the matching language.
+
+[ModelScope demo](https://modelscope.cn/studios/FunAudioLLM/Fun-ASR-Nano) — The default **Fun-ASR-Nano** supports Chinese (including Cantonese), English and Japanese. SenseVoiceSmall is also available.
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/QwenAudio/Fun-ASR/blob/main/examples/colab/fun_asr_nano_transformers.ipynb)
 

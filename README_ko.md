@@ -22,8 +22,9 @@ Fun-ASR는 통의(Tongyi) 실험실에서 개발한 엔드투엔드 음성 인�
 
 모델 저장소: **Fun-ASR-Nano**([ModelScope](https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-2512), [HF / Transformers](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512-hf) · [HF / FunASR](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512), [GGUF](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF)) · **Fun-ASR-MLT-Nano**([ModelScope](https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-MLT-Nano-2512), [Hugging Face](https://huggingface.co/FunAudioLLM/Fun-ASR-MLT-Nano-2512))
 
-온라인 체험:
-[ModelScope Space](https://modelscope.cn/studios/FunAudioLLM/Fun-ASR-Nano), [HuggingFace Space](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano)
+[Hugging Face 데모(31개 언어)](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano)에서 **Korean · Fun-ASR-MLT-Nano** 예제를 선택하고 **Transcribe** 버튼을 누르세요. 한국어 녹음을 직접 올릴 때는 `Model`에서 `Fun-ASR-MLT-Nano`를, `Language`에서 `Korean (ko)`를 선택하세요.
+
+[ModelScope 데모](https://modelscope.cn/studios/FunAudioLLM/Fun-ASR-Nano)의 기본 모델 `Fun-ASR-Nano`는 중국어(광둥어 포함), 영어, 일본어를 지원합니다. SenseVoiceSmall도 선택할 수 있습니다.
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/QwenAudio/Fun-ASR/blob/main/examples/colab/fun_asr_nano_transformers.ipynb)
 

@@ -20,8 +20,9 @@ Fun-ASR là họ mô hình nhận dạng giọng nói đầu-cuối (end-to-end)
 
 Kho mô hình: **Fun-ASR-Nano** ([ModelScope](https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-2512), [HF / Transformers](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512-hf) · [HF / FunASR](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512)) · **Fun-ASR-MLT-Nano** ([ModelScope](https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-MLT-Nano-2512), [Hugging Face](https://huggingface.co/FunAudioLLM/Fun-ASR-MLT-Nano-2512))
 
-Dùng thử trực tuyến:
-[ModelScope Community Space](https://modelscope.cn/studios/FunAudioLLM/Fun-ASR-Nano), [Hugging Face Space](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano)
+[Dùng thử trên Hugging Face (31 ngôn ngữ)](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano). Tải tệp âm thanh tiếng Việt lên, chọn **Fun-ASR-MLT-Nano** trong mục **Model** và **Vietnamese (vi)** trong mục **Language**, rồi nhấn **Transcribe**.
+
+[Dùng thử trên ModelScope](https://modelscope.cn/studios/FunAudioLLM/Fun-ASR-Nano). Mô hình mặc định **Fun-ASR-Nano** hỗ trợ tiếng Trung (bao gồm tiếng Quảng Đông), tiếng Anh và tiếng Nhật. Bạn cũng có thể chọn SenseVoiceSmall.
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/QwenAudio/Fun-ASR/blob/main/examples/colab/fun_asr_nano_transformers.ipynb)
 
