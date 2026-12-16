@@ -1,5 +1,6 @@
 import asyncio
 import importlib.util
+import logging
 import sys
 import threading
 import time
@@ -7,6 +8,7 @@ import types
 from pathlib import Path
 
 import numpy as np
+import pytest
 import torch
 
 
@@ -401,3 +403,52 @@ def test_handler_is_responsive_and_serializes_shared_model_work(monkeypatch):
     assert gaps
     assert max(gaps) < 0.08
     assert BlockingSession.max_active_workers == 1
+
+
+@pytest.mark.parametrize("code,internal_error", [(1000, False), (1006, False), (1011, False), (1011, True)])
+def test_disconnect_log_uses_only_status_and_elapsed_time(monkeypatch, caplog, code, internal_error):
+    from websockets.exceptions import ConnectionClosed
+    from websockets.legacy.client import connect
+    from websockets.legacy.server import serve
+
+    module = load_service_module(monkeypatch)
+    module.websockets.exceptions.ConnectionClosed = ConnectionClosed
+    monkeypatch.setattr(module, "load_models", lambda args: (object(), {}, object(), None))
+    monkeypatch.setattr(module, "DynamicStreamingVAD", lambda model: SilentVad())
+    # Advance only the server's clock. The WebSocket transport runs in real time.
+    ticks = iter([10.0, 1510.0])
+    monkeypatch.setattr(module, "time", types.SimpleNamespace(monotonic=lambda: next(ticks), time=time.time))
+    args = types.SimpleNamespace(device="cpu", disable_spk=True, decode_interval=0.48)
+
+    def fail_session(self, message):
+        raise RuntimeError("PRIVATE-CONTENT")
+
+    if internal_error:
+        monkeypatch.setattr(module.RealtimeASRSession, "add_audio", fail_session)
+
+    async def exercise():
+        async def handler(socket):
+            await module.handle_client(socket, args)
+
+        async with serve(handler, "127.0.0.1", 0) as server:
+            port = server.sockets[0].getsockname()[1]
+            async with connect(f"ws://127.0.0.1:{port}") as ws:
+                for cmd in ("START", "HOTWORDS:PRIVATE-CONTENT", "LANGUAGE:PRIVATE-CONTENT"):
+                    await ws.send(cmd)
+                    await ws.recv()
+                if internal_error:
+                    await ws.send(b"\0\0")
+                    await asyncio.wait_for(ws.wait_closed(), timeout=5)
+                    assert ws.close_code == 1011 and not ws.close_reason
+                elif code == 1006:
+                    ws.transport.abort()
+                    await ws.wait_closed()
+                else:
+                    await ws.close(code=code, reason="PRIVATE-CONTENT")
+
+    with caplog.at_level(logging.INFO, logger=module.__name__):
+        asyncio.run(exercise())
+    messages = [record.getMessage() for record in caplog.records if record.name == module.__name__]
+    assert messages.count(f"WebSocket closed code={code} duration=1500.0s") == 1
+    assert all("PRIVATE-CONTENT" not in m and "127.0.0.1" not in m for m in messages)
+    assert "PRIVATE-CONTENT" not in caplog.text

@@ -368,7 +368,7 @@ class RealtimeASRSession:
             audio = self._slice_audio(start, end).copy()
             self.spk_tracker.assign_streaming(audio, start_ms / 1000, end_ms / 1000, sentence)
         self.locked_sentences.append(sentence)
-        logger.info(f'Locked: [{start_ms}-{end_ms}ms] "{text[:40]}"')
+        logger.info("Locked segment [%s-%sms]", start_ms, end_ms)
 
     def _slice_audio(self, start_sample, end_sample):
         local_start = max(0, start_sample - self.audio_buffer_start_sample)
@@ -438,7 +438,7 @@ class RealtimeASRSession:
             text = results[0]["text"] if results else ""
             text = _clean_asr_text(text)
         except Exception as e:
-            logger.error(f"ASR error: {e}")
+            logger.error("ASR error (%s)", type(e).__name__)
             return self._build_response(is_final)
 
         text, hallucinated = detect_and_fix_hallucination(text)
@@ -495,7 +495,7 @@ class RealtimeASRSession:
             self.prev_seg_text = text
             return text
         except Exception as e:
-            logger.error(f"Segment decode error: {e}")
+            logger.error("Segment decode error (%s)", type(e).__name__)
             return ""
 
     def _build_response(self, is_final):
@@ -590,6 +590,7 @@ async def run_session_work(args, operation, *operation_args, **operation_kwargs)
 
 
 async def handle_client(websocket, args):
+    connected_at = time.monotonic()
     vllm_engine, asr_kwargs, vad_model, spk_model = load_models(args)
     vad = DynamicStreamingVAD(vad_model)
     spk_tracker = None if args.disable_spk else HybridSpeakerTracker(spk_model, args.device)
@@ -600,7 +601,7 @@ async def handle_client(websocket, args):
         spk_tracker=spk_tracker,
         partial_window_sec=getattr(args, "partial_window_sec", 15.0),
     )
-    logger.info(f"Client connected: {websocket.remote_address}")
+    logger.info("Client connected")
 
     decode_interval = args.decode_interval
     last_decode_time = 0
@@ -626,7 +627,7 @@ async def handle_client(websocket, args):
                     session.asr_kwargs = dict(session.asr_kwargs)
                     session.asr_kwargs["language"] = lang if lang else None
                     await websocket.send(json.dumps({"event": "language_set", "language": lang}))
-                    logger.info(f"Language set: {lang}")
+                    logger.info("Language updated")
                 elif cmd.upper() == "STOP":
                     if session.is_active and session.total_samples > 0:
                         result = await run_session_work(args, session.decode, is_final=True)
@@ -643,9 +644,19 @@ async def handle_client(websocket, args):
                     last_decode_time = now
 
     except websockets.exceptions.ConnectionClosed:
-        logger.info("Client disconnected")
-    except Exception as e:
-        logger.error(f"Error: {e}", exc_info=True)
+        pass
+    except Exception as exc:
+        logger.error("WebSocket handler failed (%s)", type(exc).__name__)
+        await websocket.close(code=1011)
+    finally:
+        # A normal close ends the async iterator without raising. Never log
+        # the peer-supplied reason or the contents of a failed request.
+        code = getattr(websocket, "close_code", None)
+        logger.info(
+            "WebSocket closed code=%s duration=%.1fs",
+            int(code) if code is not None else "unknown",
+            time.monotonic() - connected_at,
+        )
 
 
 def _positive_or_none(value):

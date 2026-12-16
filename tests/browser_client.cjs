@@ -67,6 +67,9 @@ test("WebSocket browser client", {timeout: 45000}, async t => {
       } else if (cmd === "STOP") {
         switch (session.mode) {
           case "closed": return ws.close();
+          case "normal_close": return ws.close(1000);
+          case "server_error": return ws.close(1011, "PRIVATE-CLOSE-DETAIL");
+          case "transport_lost": return ws.terminate();
           case "stopped": return session.send({event: "stopped"});
           case "invalid": return session.send({...final, duration_ms: 99});
           case "conflict": return session.send({...final, sentences: [{...sentence, start_ms: 20}]});
@@ -227,12 +230,18 @@ test("WebSocket browser client", {timeout: 45000}, async t => {
     await page.selectOption("#langSelect", "");
   });
 
-  for (const scenario of ["early", "closed", "stopped", "invalid", "conflict", "malformed"]) {
+  const closeCodes = {closed: 1005, normal_close: 1000, server_error: 1011, transport_lost: 1006};
+  for (const scenario of ["early", ...Object.keys(closeCodes), "stopped", "invalid", "conflict", "malformed"]) {
     await t.test(scenario + " cannot publish a transcript", async () => {
       await start(scenario);
       await state("error");
       await locked();
       assert.equal(last().mode, scenario);
+      if (scenario in closeCodes) {
+        const text = await page.textContent("#status");
+        assert.ok(text.includes(String(closeCodes[scenario])), text);
+        assert.ok(!text.includes("PRIVATE-CLOSE-DETAIL"));
+      }
       if (scenario === "early") assert.deepEqual(last().log, ["START"]);
     });
   }
@@ -364,6 +373,18 @@ test("WebSocket browser client", {timeout: 45000}, async t => {
     await state("final");
     assert.equal(await page.evaluate(() => window.stops), 2);
     assert.deepEqual(last().log, ["START", 3200, "STOP"]);
+
+    // Drop a live microphone session without a close frame or a STOP.
+    await page.evaluate(() => { window.grant = null; });
+    await page.click("#btnMic");
+    await page.waitForFunction(() => window.grant);
+    await page.evaluate(() => window.grant());
+    await page.waitForSelector("#btnStop");
+    for (const ws of server.clients) ws.terminate();
+    await state("error");
+    assert.match(await page.textContent("#status"), /1006/);
+    assert.equal(await page.evaluate(() => window.stops), 3);
+    await locked();
     await page.reload();
     await page.fill("#serverUrl", url);
     await page.setInputFiles("#fileInput", silence());

@@ -631,8 +631,17 @@ function finish(s) {
   s.ws.send("STOP");
 }
 
+function waitForClose(s) {
+  if (active !== s || s.phase === "closing") return;
+  s.phase = "closing";
+  releaseAudio(s);
+  clearTimeout(s.timer);
+  s.timer = setTimeout(() => end(s, "Connection failed", "连接失败"), 1000);
+}
+
 function send(s, samples) {
-  if (s.ws.readyState !== WebSocket.OPEN || s.ws.bufferedAmount > 1024 * 1024) {
+  if (s.ws.readyState !== WebSocket.OPEN) return waitForClose(s);
+  if (s.ws.bufferedAmount > 1024 * 1024) {
     end(s, "Connection too slow or closed", "连接速度过慢或已断开");
     return;
   }
@@ -646,7 +655,7 @@ async function stream(s) {
   if (s.samples) {
     s.phase = "uploading";
     status("busy", "Sending audio…", "正在发送音频…");
-    for (let i = 0; i < s.samples.length && active === s; i += 4096) {
+    for (let i = 0; i < s.samples.length && active === s && s.phase === "uploading"; i += 4096) {
       send(s, s.samples.subarray(i, i + 4096));
       await new Promise(resolve => setTimeout(resolve, 50));
     }
@@ -658,13 +667,13 @@ async function stream(s) {
   const media = await navigator.mediaDevices.getUserMedia({
     audio: {sampleRate: 16000, channelCount: 1, echoCancellation: true}
   });
-  if (active !== s) {
+  if (active !== s || s.phase !== "permission") {
     media.getTracks().forEach(track => track.stop());
     return;
   }
   s.stream = media;
   await s.ctx.resume();
-  if (active !== s) return;
+  if (active !== s || s.phase !== "permission") return;
   const source = s.ctx.createMediaStreamSource(media);
   s.processor = s.ctx.createScriptProcessor(4096, 1, 1);
   s.phase = "recording";
@@ -736,7 +745,6 @@ async function start(file) {
     return end(s, ...decodeError(error));
   }
   status("busy", "Connecting…", "正在连接…");
-  const failed = () => end(s, "Connection closed before final reply", "连接已断开，未收到终稿");
   try {
     const ws = s.ws = new WebSocket(url.href);
     waitFor(s, "connecting");
@@ -746,16 +754,20 @@ async function start(file) {
       ws.send("START");
     };
     ws.onmessage = event => {
-      if (active !== s) return;
+      if (active !== s || s.phase === "closing") return;
       try {
         receive(s, JSON.parse(event.data));
       } catch {
         end(s, "Invalid server reply", "服务端回复无效");
       }
     };
-    ws.onclose = ws.onerror = failed;
+    // An error event may precede close. Only close carries a status code.
+    ws.onclose = event => end(s,
+      `Connection closed before final reply (code=${event.code})`,
+      `连接已断开，未收到终稿（关闭码 ${event.code}）`);
+    ws.onerror = () => waitForClose(s);
   } catch {
-    failed();
+    end(s, "Connection failed", "连接失败");
   }
 }
 
