@@ -218,25 +218,33 @@ if __name__ == "__main__":
 
 > Lưu ý: tham số `language` nhận tên ngôn ngữ bằng tiếng Trung như trong chú thích ở trên; ví dụ tiếng Việt là `language="越南语"` (chỉ có trên Fun-ASR-MLT-Nano-2512).
 
-### Phiên âm theo lô nhanh hơn (không dùng vLLM)
+### Phiên âm các đoạn VAD bằng PyTorch
 
-Khi phiên âm audio dài hoặc nhiều file trên đường `funasr` (PyTorch), hãy truyền
-`batch_size_s` để gom các đoạn VAD thành lô và đưa qua bộ giải mã LLM cùng lúc. Cách này
-cải thiện đáng kể hiệu suất sử dụng GPU:
+Chạy ví dụ này từ thư mục gốc của kho mã. Thay đường dẫn mẫu bằng một bản
+ghi dài hơn để thử với nhiều đoạn lời nói. `batch_size_s` đặt ngưỡng thời
+lượng âm thanh theo giây khi gom các đoạn VAD. Trên CPU, FunASR chuyển từng
+đoạn một. Khi nhận nhiều đoạn cùng lúc, `model.py` trong kho mã này giải mã
+từng đoạn để giữ đúng thứ tự và các mốc thời gian CTC nếu có.
 
 ```python
+from funasr import AutoModel
+
+model = AutoModel(
+    model="FunAudioLLM/Fun-ASR-Nano-2512",
+    hub="ms",
+    trust_remote_code=True,
+    remote_code="./model.py",
+    vad_model="fsmn-vad",
+    device="cpu",
+)
 res = model.generate(
-    input=[wav_path],
+    input=[f"{model.model_path}/example/zh.mp3"],
     cache={},
     language="中文",
-    itn=True,
-    batch_size_s=120,   # gom các đoạn VAD, tối đa ~120 giây audio cho mỗi lần gọi LLM
+    batch_size_s=120,
 )
+print(res[0]["text"])
 ```
-
-Trên Fun-ASR-Nano-2512 (184 file tiếng Trung / 11.539 giây, một GPU H100), cách này
-**nhanh hơn khoảng 1,6 lần** so với giải mã từng đoạn mặc định (RTFx 19,8 -> 31,8) mà không
-giảm độ chính xác. Để có thông lượng cao nhất, hãy dùng đường vLLM bên dưới.
 
 ### Phân tách người nói
 
