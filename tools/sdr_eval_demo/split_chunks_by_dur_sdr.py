@@ -3,6 +3,7 @@
 
 
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -282,6 +283,10 @@ def main():
                   f"(dur={duration:.1f}s, segs={len(segments)})")
 
             is_oss = audio_path.startswith("oss://")
+            source_key = audio_path if is_oss else os.path.normpath(audio_path)
+            source_id = hashlib.sha256(source_key.encode()).hexdigest()[:16]
+            chunk_prefix = f"{audio_stem}_{source_id}"
+
             if is_oss and not args.skip_audio:
                 if not oss_ak or not oss_sk or not oss_endpoint:
                     print(f"  [ERROR] OSS paths require AK/SK/Endpoint", file=sys.stderr)
@@ -306,7 +311,7 @@ def main():
             for ci, (chunk_start, chunk_end, chunk_segs) in enumerate(chunk_ranges, 1):
                 chunk_duration = chunk_end - chunk_start
 
-                cache_name = f"{audio_stem}_{chunk_start:.3f}_{chunk_end:.3f}.wav"
+                cache_name = f"{chunk_prefix}_{chunk_start:.3f}_{chunk_end:.3f}.wav"
                 cache_path = str(cache_dir / cache_name)
 
                 if args.skip_audio:
@@ -336,7 +341,7 @@ def main():
                     if oss_dest:
                         audio_path_for_jsonl = oss_dest
 
-                entry_id = f"{audio_stem}_chunk{ci:03d}"
+                entry_id = f"{chunk_prefix}_chunk{ci:03d}"
                 out_entry = build_output_entry(
                     entry_id=entry_id,
                     chunk_audio_path=audio_path_for_jsonl,
