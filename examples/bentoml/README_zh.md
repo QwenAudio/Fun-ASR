@@ -24,8 +24,8 @@ export UV_FIND_LINKS="$PWD/.venv/cpu-wheels"
 
 下面两种启动方式任选一种。首次启动会从 Hugging Face 下载 Nano 和 VAD 模型。
 FunASR 通过 `trust_remote_code=True` 加载模型代码，请使用可信来源。
-服务没有身份验证，请保持仅监听本机。示例调用了 `funasr==1.4.29` 自带的服务应用，
-升级前请核对 [service.py](service.py) 中的导入路径。
+服务没有身份验证，请保持仅监听本机。此服务依赖 FunASR 的内部模块。
+请使用 [requirements.txt](requirements.txt) 中已测试的依赖，升级 FunASR 前核对 [service.py](service.py) 中的导入路径。
 
 ## 用 BentoML 启动
 

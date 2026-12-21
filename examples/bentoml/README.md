@@ -26,8 +26,9 @@ export UV_FIND_LINKS="$PWD/.venv/cpu-wheels"
 Choose one launch command below. The first start downloads the Nano and VAD
 models from Hugging Face. FunASR loads model code with `trust_remote_code=True`.
 Use trusted sources and keep the unauthenticated endpoint on loopback.
-The example uses the server app bundled with `funasr==1.4.29`. Check the
-import in [service.py](service.py) before upgrading that package.
+This service imports a private FunASR module. Use the tested dependencies in
+[requirements.txt](requirements.txt) and check the import in [service.py](service.py)
+before upgrading FunASR.
 
 ## Start with BentoML
 
