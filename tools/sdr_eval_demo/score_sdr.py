@@ -98,6 +98,8 @@ def compute_der_microseg(ref_segs: list[dict], sys_segs: list[dict],
     ref_active = {}
     sys_active = {}
     spkr_overlap = {}
+    no_score = _build_no_score_zones(ref_segs, collar)
+    scored_durations = {}
     prev_time = 0.0
 
     def _active_spks(counter):
@@ -105,7 +107,10 @@ def compute_der_microseg(ref_segs: list[dict], sys_segs: list[dict],
 
     for time, etype, spk in events:
         if time > prev_time:
-            seg_dur = time - prev_time
+            # Match speakers on exactly the intervals that contribute to DER.
+            # Each distinct event time ends a single interval in both sweeps.
+            seg_dur = _scoreable_duration(prev_time, time, no_score)
+            scored_durations[time] = seg_dur
             ref_set = _active_spks(ref_active)
             sys_set = _active_spks(sys_active)
             if ref_set and seg_dur > 0:
@@ -140,8 +145,6 @@ def compute_der_microseg(ref_segs: list[dict], sys_segs: list[dict],
             if overlap_matrix[r_idx, s_idx] > 0:
                 spk_map[ref_spks[r_idx]] = sys_spks[s_idx]
 
-    no_score = _build_no_score_zones(ref_segs, collar)
-
     ref_active = {}
     sys_active = {}
     prev_time = 0.0
@@ -149,8 +152,7 @@ def compute_der_microseg(ref_segs: list[dict], sys_segs: list[dict],
 
     for time, etype, spk in events:
         if time > prev_time:
-            seg_dur = (_scoreable_duration(prev_time, time, no_score)
-                       if no_score else time - prev_time)
+            seg_dur = scored_durations[time]
             if seg_dur > 0:
                 ref_set = _active_spks(ref_active)
                 sys_set = _active_spks(sys_active)
