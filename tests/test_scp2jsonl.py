@@ -5,13 +5,13 @@ import runpy
 import sys
 import wave
 from pathlib import Path
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, Mock
 
 import pytest
 
 
 @pytest.fixture
-def convert(tmp_path):
+def convert(tmp_path, monkeypatch):
     tokenizer = Mock()
     tokenizer.from_pretrained.return_value.tokenize.side_effect = str.split
     modules = {
@@ -20,7 +20,10 @@ def convert(tmp_path):
         "omegaconf": Mock(DictConfig=dict, ListConfig=list),
         "tqdm": MagicMock(),
     }
-    with patch.dict(sys.modules, modules):
+    # Restore only these stubs, keeping any native modules imported by SoundFile.
+    with monkeypatch.context() as stubs:
+        for name, module in modules.items():
+            stubs.setitem(sys.modules, name, module)
         main = runpy.run_path(str(Path(__file__).parents[1] / "tools/scp2jsonl.py"))["main_hydra"]
 
     def run(scp, text, output="output.jsonl"):
