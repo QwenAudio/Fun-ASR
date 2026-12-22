@@ -4,6 +4,7 @@ import json
 import runpy
 import sys
 import wave
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import MagicMock, Mock
 
@@ -11,7 +12,14 @@ import pytest
 
 
 @pytest.fixture
-def convert(tmp_path, monkeypatch):
+def open_url(monkeypatch):
+    opener = Mock()
+    monkeypatch.setattr("urllib.request.urlopen", opener)
+    return opener
+
+
+@pytest.fixture
+def convert(tmp_path, monkeypatch, open_url):
     tokenizer = Mock()
     tokenizer.from_pretrained.return_value.tokenize.side_effect = str.split
     modules = {
@@ -44,6 +52,29 @@ def _wav(path, samples):
         stream.setparams((1, 2, 16000, samples, "NONE", ""))
         stream.writeframes(b"\0\0" * samples)
     return path
+
+
+def test_local_path_starting_with_http(tmp_path, convert, open_url, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    run, _ = convert
+    _wav(tmp_path / "http interview.wav", 1600)
+    run("u http interview.wav", "u sample")
+    open_url.assert_not_called()
+    row = json.loads((tmp_path / "output.jsonl").read_text(encoding="utf-8"))
+    assert row["speech_length"] == 8
+
+
+@pytest.mark.parametrize("url", ["https://example.org/clip.wav", "HTTP://example.org/clip.wav"])
+def test_url_response_is_closed(tmp_path, convert, open_url, url):
+    run, _ = convert
+    response = BytesIO(_wav(tmp_path / "clip.wav", 3200).read_bytes())
+    response.status = 200
+    open_url.return_value = response
+    run(f"u {url}", "u sample")
+    open_url.assert_called_once_with(url)
+    assert response.closed
+    row = json.loads((tmp_path / "output.jsonl").read_text(encoding="utf-8"))
+    assert row["speech_length"] == 18
 
 
 def test_join_by_id_preserves_scp_order_and_chatml(tmp_path, convert, capsys):
