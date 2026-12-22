@@ -101,6 +101,17 @@ class ScoringCoverageTest(unittest.TestCase):
         self.assertEqual(result.stderr, "")
         self.assertEqual(result.stdout.strip(), "files=2  micro-CER=16.67%  RTF=0.2500 (4.0x real-time)")
 
+    def test_timing_preserves_spaces_in_transcript_stems(self):
+        refs = [
+            {"id": "회의", "ref": "가", "duration": 4},
+            {"id": "회의 2", "ref": "나", "duration": 8},
+        ]
+        for timing in ("회의 0.5\n회의 2 2.5\n", "회의 2 2.5\n회의 0.5\n"):
+            with self.subTest(timing=timing):
+                result = self.score(refs, {"회의": "가", "회의 2": "나"}, timing=timing)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), "files=2  micro-CER=0.00%  RTF=0.2500 (4.0x real-time)")
+
     def test_exact_and_empty_files_both_count(self):
         refs = [{"key": "u", "ref": "你好"}]
         for text, expected in (("你好", "0.00%"), ("", "100.00%")):
