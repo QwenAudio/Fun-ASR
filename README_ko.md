@@ -114,6 +114,12 @@ pip install -r requirements.txt
 
 # 사용법 🛠️
 
+[CPU에서 짧은 녹음으로 자막 만들기](examples/README.md#local-subtitles). 기본 Nano 모델로 WebSocket 서버 없이 SRT, WebVTT 또는 타임스탬프가 포함된 JSON을 저장할 수 있습니다. 기본 모델의 중국어 예제로 시작합니다.
+
+```bash
+python examples/quickstart.py --device cpu --output sample.srt
+```
+
 <details>
 <summary>CPU에서 예제 일본어 음성의 타임스탬프 확인하기</summary>
 

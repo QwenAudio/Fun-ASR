@@ -2,10 +2,15 @@
 """Quickstart inference with funasr.AutoModel."""
 
 import argparse
+import math
+import sys
+import unicodedata
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 
 def pick_device(device: str) -> str:
@@ -48,13 +53,84 @@ def parse_args() -> argparse.Namespace:
         help="Optional hotwords, separated by spaces",
     )
     parser.add_argument("--no-itn", action="store_true", help="Disable inverse text normalization")
-    return parser.parse_args()
+    parser.add_argument(
+        "--output", type=Path, help="Save a new .srt, .vtt or .json from native timestamps"
+    )
+    args = parser.parse_args()
+    if args.output is not None:
+        args.output = args.output.expanduser()
+        if args.output.suffix.lower() not in (".srt", ".vtt", ".json"):
+            parser.error("--output must end in .srt, .vtt or .json")
+        if args.output.exists() or args.output.is_symlink() or not args.output.parent.is_dir():
+            parser.error("--output needs a new filename in an existing directory")
+    return args
+
+
+def caption_rows(result):
+    """Group native Nano timestamps into subtitle cues without estimating missing times."""
+    items = result.get("timestamps")
+    if not isinstance(items, list) or not items:
+        raise ValueError("No timestamps. Use the current native Nano checkpoint with CTC weights.")
+
+    rows = []
+    previous_end = 0
+    text = ""
+    start = end = 0
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("Invalid timestamp entry")
+        token = item.get("token")
+        times = (item.get("start_time"), item.get("end_time"))
+        if not isinstance(token, str) or not token or "\x00" in token or any(
+            type(t) not in (float, int) or t < 0 or not math.isfinite(t * 1000) for t in times
+        ):
+            raise ValueError("Invalid timestamp entry")
+        left, right = (round(t * 1000) for t in times)
+        if not previous_end <= times[0] <= times[1]:
+            raise ValueError("Timestamps overlap or run backwards")
+
+        previous_end = times[1]
+
+        # Keep punctuation with the preceding cue and avoid cutting Latin subwords.
+        punct = all(unicodedata.category(c).startswith("P") for c in token.strip())
+        word_piece = (
+            text and text[-1].isascii() and text[-1].isalnum()
+            and token[0].isascii() and token[0].isalnum()
+        )
+        boundary = text.endswith(("。", "！", "？", "!", "?")) or (
+            text.endswith(".") and token[0].isspace()
+        )
+        # Prefer a phrase boundary or a pause over an arbitrary duration cut.
+        gap = left - end
+        phrase = end - start >= 2000 and (gap >= 500 or text.endswith(("、", "，", ",")))
+        split = boundary or phrase or gap >= 1000 or right - start > 5000 or len(text) >= 42
+        if split and text.strip() and end > start and not punct and not word_piece:
+            rows.append(dict(start=start, end=end, text=text.strip()))
+            text = ""
+        if not text:
+            start = left
+        text += token
+        end = right
+    if text.strip():
+        if end <= start:
+            raise ValueError("No positive timestamp span for the last cue")
+        rows.append(dict(start=start, end=end, text=text.strip()))
+
+    transcript = "".join(item["token"] for item in items)
+    if not rows or transcript != result.get("text"):
+        raise ValueError("Incomplete timestamps. Check the native model and alignment.")
+    return rows
 
 
 def main() -> None:
+    args = parse_args()
     from funasr import AutoModel
 
-    args = parse_args()
+    if args.output is not None:
+        # Some hub loaders use the toolkit registry without importing remote_code.
+        # Register the checkout's Nano class before AutoModel resolves the name.
+        from model import FunASRNano
+
     device = pick_device(args.device)
     model = AutoModel(
         model=args.model,
@@ -64,7 +140,10 @@ def main() -> None:
         hub=args.hub,
     )
 
+    if args.output is not None and not isinstance(model.model, FunASRNano):
+        raise SystemExit("Caption export requires the native Nano model from this checkout.")
     wav_path = resolve_audio_path(args.audio, model.model_path)
+    options = {"merge_byte_tokens": True} if args.output is not None else {}
     res = model.generate(
         input=[wav_path],
         cache={},
@@ -72,8 +151,16 @@ def main() -> None:
         hotwords=args.hotwords,
         language=args.language,
         itn=not args.no_itn,
+        **options,
     )
     print(res[0]["text"])
+    if args.output is not None:
+        from client_python import SessionError, save_rows
+
+        try:
+            save_rows(args.output, caption_rows(res[0]))
+        except (ValueError, SessionError) as exc:
+            raise SystemExit(str(exc)) from exc
 
 
 if __name__ == "__main__":

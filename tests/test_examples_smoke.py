@@ -1,8 +1,14 @@
 import ast
+import contextlib
 import hashlib
+import io
+import json
 import runpy
+import sys
+import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 
@@ -146,3 +152,86 @@ class RunnableExamplesSmokeTest(unittest.TestCase):
                     self.assertIn(marker, text)
             self.assertNotIn("pip install vllm>=0.12.0", text)
             self.assertLess(text.index("git clone --depth 1"), text.index(f"cd {script_dir}"))
+
+
+class NativeCaptionTests(unittest.TestCase):
+    def setUp(self):
+        self.script = str(ROOT / "examples/quickstart.py")
+
+    def run_example(self, path, result):
+        with tempfile.TemporaryDirectory() as folder:
+            clip = Path(folder) / "clip.wav"
+            clip.touch()
+            factory = Mock()
+            factory.return_value.model = SimpleNamespace()
+            factory.return_value.generate.return_value = [result]
+            argv = [self.script, str(clip), "--device", "cpu", "--output", str(path)]
+            modules = {
+                "funasr": Mock(AutoModel=factory),
+                "model": SimpleNamespace(FunASRNano=SimpleNamespace),
+                "websockets": None,
+            }
+            with (
+                patch.dict("sys.modules", modules),
+                patch("sys.argv", argv),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                sys.modules.pop("client_python", None)
+                runpy.run_path(self.script, run_name="__main__")
+            return factory.return_value.generate.call_args.kwargs
+
+    @staticmethod
+    def result(*spans):
+        return {
+            "text": "".join(token for token, _, _ in spans),
+            "timestamps": [
+                dict(token=token, start_time=start, end_time=end) for token, start, end in spans
+            ],
+        }
+
+    def test_offline_caption_formats(self):
+        result = self.result(("郗", 0.12, 0.24), ("明", 0.42, 0.54), ("。", 0.54, 0.54),
+                             (" A", 1.9, 2.1), (" & B", 2.2, 2.32))
+        with tempfile.TemporaryDirectory() as folder:
+            for ext in ("srt", "VTT", "json"):
+                path = Path(folder) / ("clip." + ext)
+                options = self.run_example(path, result)
+                self.assertIs(options["merge_byte_tokens"], True)
+                text = path.read_text(encoding="utf-8")
+                if ext == "srt":
+                    self.assertIn("1\n00:00:00,120 --> 00:00:00,540\n郗明。", text)
+                    self.assertIn("2\n00:00:01,900 --> 00:00:02,320\nA & B", text)
+                elif ext == "VTT":
+                    self.assertTrue(text.startswith("WEBVTT\n\n"))
+                    self.assertIn("00:00:01.900 --> 00:00:02.320\nA &amp; B", text)
+                else:
+                    self.assertEqual(json.loads(text)["sentence_info"], [
+                        {"start": 120, "end": 540, "text": "郗明。"},
+                        {"start": 1900, "end": 2320, "text": "A & B"},
+                    ])
+                with self.assertRaises(SystemExit):
+                    self.run_example(path, result)
+                self.assertEqual(path.read_text(encoding="utf-8"), text)
+
+    def test_never_publish_a_partial_or_untimed_track(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "out.srt"
+            for result in (
+                {"text": "hello"},
+                self.result(),
+                dict(self.result(("Hi", 0, 1)), text="Hi there"),
+                self.result(("a", 0, float("nan"))),
+                self.result(("a", 0.7, 0.2)),
+                self.result(("a", 0.1, 0.5), ("b", 0.2, 0.7)),
+                self.result(("。", 0, 0)),
+            ):
+                with self.subTest(result=result), self.assertRaises(SystemExit) as caught:
+                    self.run_example(path, result)
+                self.assertIn("timestamp", str(caught.exception).lower())
+                self.assertFalse(path.exists())
+
+    def test_sentence_breaks_do_not_split_bpe_words_or_leave_punctuation_alone(self):
+        cues = runpy.run_path(self.script)["caption_rows"]
+        result = self.result(("The", 0, 0.12), (" ch", 1, 1.12), ("ief", 4.5, 4.6),
+                             ("tain", 4.7, 4.8), (" called", 4.9, 5.1), (".", 6, 6.1))
+        self.assertEqual([r["text"] for r in cues(result)], ["The chieftain", "called."])

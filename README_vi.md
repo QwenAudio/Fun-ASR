@@ -122,6 +122,12 @@ pip install -r requirements.txt
 
 # Cách sử dụng 🛠️
 
+[Tạo phụ đề trên CPU cho đoạn ghi âm ngắn](examples/README.md#local-subtitles). Mô hình Nano gốc xuất tệp SRT, WebVTT hoặc JSON có mốc thời gian mà không cần máy chủ WebSocket. Ví dụ mặc định dùng tiếng Trung.
+
+```bash
+python examples/quickstart.py --device cpu --output sample.srt
+```
+
 <details>
 <summary>Xem dấu thời gian trên CPU với tệp tiếng Nhật đi kèm</summary>
 

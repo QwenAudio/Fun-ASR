@@ -126,6 +126,12 @@ pip install -r requirements.txt
 
 # Usage 🛠️
 
+[Turn a short recording into subtitles on CPU](examples/README.md#local-subtitles) using the native Nano checkpoint. The command writes a new SRT, WebVTT or timed JSON file without a WebSocket server.
+
+```bash
+python examples/quickstart.py --device cpu --output sample.srt
+```
+
 <details>
 <summary>Read timestamps on CPU with the bundled Japanese recording</summary>
 

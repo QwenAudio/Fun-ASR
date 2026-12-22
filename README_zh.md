@@ -160,6 +160,12 @@ pip install -r requirements.txt
 
 # 用法 🛠️
 
+[用 CPU 把短录音转成字幕](examples/README.md#local-subtitles)。使用原生 Nano 权重即可导出 SRT、WebVTT 或带时间的 JSON，无需启动 WebSocket 服务。
+
+```bash
+python examples/quickstart.py --device cpu --output sample.srt
+```
+
 <details>
 <summary>在 CPU 上读取自带日语录音的时间戳</summary>
 

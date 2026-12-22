@@ -24,6 +24,43 @@ from tools.utils import forced_align
 dtype_map = {"bf16": torch.bfloat16, "fp16": torch.float16, "fp32": torch.float32}
 
 
+def _decode_timestamp_tokens(items, tokenizer, merge_byte_tokens=False):
+    """Convert aligned frames to seconds and optionally join split UTF-8 characters."""
+    byte_decoder = getattr(getattr(tokenizer, "encoding", None), "decode_single_token_bytes", None)
+    decoded = []
+    i = 0
+    while i < len(items):
+        row = items[i].copy()
+        text = tokenizer.decode([row["token"]])
+        end = i + 1
+        if merge_byte_tokens and byte_decoder and "\ufffd" in text:
+            # Join only across UTF-8 continuation boundaries. A literal U+FFFD
+            # in the transcript is valid and must not absorb its neighbors.
+            parts = [byte_decoder(row["token"])]
+            while end < len(items):
+                part = byte_decoder(items[end]["token"])
+                if not part or not 0x80 <= part[0] <= 0xBF:
+                    break
+                parts.append(part)
+                end += 1
+            if end > i + 1:
+                try:
+                    text = b"".join(parts).decode("utf-8")
+                except UnicodeDecodeError:
+                    # Preserve the original alignment for malformed input.
+                    end = i + 1
+                else:
+                    row["end_time"] = items[end - 1]["end_time"]
+                    row["score"] = min(item["score"] for item in items[i:end])
+
+        row["token"] = text
+        row["start_time"] = row["start_time"] * 6 * 10 / 1000
+        row["end_time"] = row["end_time"] * 6 * 10 / 1000
+        decoded.append(row)
+        i = end
+    return decoded
+
+
 def _normalize_checkpoint_state(state):
     while isinstance(state, dict):
         wrapped = next(
@@ -825,11 +862,10 @@ class FunASRNano(nn.Module):
             )
             target_ids = torch.tensor(self.ctc_tokenizer.encode(result["text"]), dtype=torch.int64)
             result["timestamps"] = forced_align(ctc_result["ctc_logits"], target_ids, self.blank_id)
-            for timestamps in [result["timestamps"], result["ctc_timestamps"]]:
-                for timestamp in timestamps:
-                    timestamp["token"] = self.ctc_tokenizer.decode([timestamp["token"]])
-                    timestamp["start_time"] = timestamp["start_time"] * 6 * 10 / 1000
-                    timestamp["end_time"] = timestamp["end_time"] * 6 * 10 / 1000
+            for field in ("timestamps", "ctc_timestamps"):
+                result[field] = _decode_timestamp_tokens(
+                    result[field], self.ctc_tokenizer, kwargs.get("merge_byte_tokens", False)
+                )
 
         if ibest_writer is not None:
             ibest_writer["text"][key[0]] = response.replace("\n", " ")

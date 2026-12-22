@@ -53,6 +53,61 @@ python examples/quickstart.py --hub hf --device cuda:0
 python examples/quickstart.py path/to/audio.wav --language 中文 --hotwords 开放时间
 ```
 
+## Local subtitles
+
+Use the original **Fun-ASR-Nano-2512** toolkit checkpoint with CTC weights.
+Run from the checkout after the toolkit setup above. Try the bundled Mandarin
+clip first. No WebSocket server, GPU or FFmpeg is needed for the sample.
+
+```bash
+python examples/quickstart.py --device cpu --output sample.srt
+```
+
+For a short English recording, replace `clip.wav` with your file. The empty
+`--hotwords` option removes the Mandarin example hint. Each run transcribes
+the audio once. Pick one output format and a new filename.
+
+```bash
+python examples/quickstart.py clip.wav --device cpu --language 英文 --hotwords --output clip.vtt
+python examples/quickstart.py clip.wav --device cpu --language 英文 --hotwords --output clip.json
+```
+
+- SRT and WebVTT are plain subtitle tracks. JSON has a `sentence_info` array
+  with `start`, `end` in milliseconds and `text`. Inspect the draft before use.
+  Cues split at sentence ends, pauses and approximate length limits. The
+  [live client](../docs/realtime_demo_en.md) handles streaming sessions.
+- Export uses the transcript alignment. A missing or incomplete alignment
+  stops the export instead of inventing timings. Check the
+  [checkpoint and cache](../README.md#capability-boundaries) if this happens.
+  The separate Transformers export ending in `-hf` lacks these CTC weights.
+- To listen back, open your recording and SRT or WebVTT in the
+  [local subtitle preview](https://qwenaudio.github.io/qwen-audio-jev/caption-gaps/sync.html#files).
+  To review audio quality, use [Jev-Tiny](https://github.com/QwenAudio/Qwen-Audio-Jev/blob/main/docs/transcript-review.md)
+  with the same mono 16 kHz PCM16 WAV and any of the three files. Ratings
+  describe sound quality, not transcription accuracy.
+
+### Timestamps for split characters
+
+For example, decoding the two token IDs for `郗` separately gives `��`.
+Caption export joins the bytes before displaying the character. For the
+same behavior in Python, import the local model from the checkout before
+constructing `AutoModel` and pass `merge_byte_tokens=True` to `generate`.
+
+```python
+from funasr import AutoModel
+from model import FunASRNano  # Register this checkout's implementation.
+
+model = AutoModel(model="FunAudioLLM/Fun-ASR-Nano-2512", hub="hf", device="cpu",
+                  trust_remote_code=True, remote_code="./model.py")
+result = model.generate(input=["clip.wav"], cache={}, batch_size=1, merge_byte_tokens=True)
+print(result[0]["timestamps"])
+```
+
+Both `timestamps` and `ctc_timestamps` use seconds. A joined entry spans the
+first fragment's start through the last fragment's end. Its score is the
+minimum fragment score. Omit the option to keep one entry per aligned ID.
+Complete tokens keep their original boundaries and scores.
+
 ## Direct model inference
 
 Use this when you want to call `model.py` directly without the high-level

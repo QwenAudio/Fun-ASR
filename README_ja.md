@@ -115,6 +115,12 @@ pip install -r requirements.txt
 
 # 使い方 🛠️
 
+[CPU で短い録音に字幕を付ける](examples/README.md#local-subtitles)。ネイティブの Nano モデルで SRT、WebVTT、時刻付き JSON を保存できます。WebSocket サーバーは不要です。
+
+```bash
+python examples/quickstart.py --device cpu --output sample.srt
+```
+
 <details>
 <summary>付属の日本語音声でタイムスタンプを確認する（CPU）</summary>
 
