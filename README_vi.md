@@ -44,10 +44,10 @@ Kho mô hình: **Fun-ASR-Nano** ([ModelScope](https://www.modelscope.cn/models/F
 
 # Bắt đầu nhanh với Transformers gốc
 
-Phiên âm bằng gói Transformers 5.17.0 đã phát hành. Không cần cài thêm bộ công cụ hay mã Python từ xa. Bản Nano cơ bản hỗ trợ tiếng Trung, tiếng Anh và tiếng Nhật; checkpoint MLT 31 ngôn ngữ là một checkpoint riêng.
+Sử dụng Transformers 5.17.0 trở lên. Lệnh dưới đây giữ lại các gói đã cài đặt đáp ứng yêu cầu. Hãy dùng các bản torch và torchaudio tương thích với nhau và với phần cứng của bạn. Không cần cài thêm bộ công cụ hay mã Python từ xa. Bản Nano cơ bản hỗ trợ tiếng Trung, tiếng Anh và tiếng Nhật; checkpoint MLT 31 ngôn ngữ là một checkpoint riêng.
 
 ```bash
-python -m pip install 'transformers==5.17.0' 'torch==2.10.0' 'torchaudio==2.10.0' 'librosa==0.11.0' 'soundfile==0.13.1'
+python -m pip install "transformers>=5.17.0" torch torchaudio numpy librosa soundfile
 ```
 
 [Công thức Python đầy đủ](https://www.funasr.com/en/docs/native-transformers.html) · [Audio cục bộ, xử lý theo lô và từ khóa](examples/transformers/) · [Notebook](examples/colab/fun_asr_nano_transformers.ipynb) · [Space](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano)

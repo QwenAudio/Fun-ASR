@@ -52,15 +52,22 @@ class NativeExampleTests(unittest.TestCase):
             with self.subTest(device=device, dtype=dtype), self.assertRaises(ValueError):
                 validate(device, dtype, cuda_available=available, bf16_supported=bf16)
 
+    def test_native_installs_reuse_compatible_packages(self):
+        for name in ("requirements.txt", "requirements-gpu.txt"):
+            requirements = (ROOT / "examples/transformers" / name).read_text()
+            self.assertIn("transformers>=5.17.0", requirements.splitlines())
+            self.assertNotIn("==", requirements)
+        notebook = json.loads((ROOT / "examples/colab/fun_asr_nano_transformers.ipynb").read_text())
+        commands = [line for cell in notebook["cells"] for line in cell["source"]
+                    if line.startswith("%pip install")]
+        self.assertTrue(any("transformers>=5.17.0" in cmd for cmd in commands))
+        for cmd in commands:
+            self.assertNotRegex(cmd, r"==|--upgrade| -U\b|--index-url")
+
     def test_gpu_recipe_keeps_cpu_requirements_separate(self):
-        gpu = ROOT / 'examples/transformers/requirements-gpu.txt'
-        self.assertTrue(gpu.is_file())
-        requirements = gpu.read_text()
-        self.assertIn('torch==2.11.0+cu128', requirements)
-        self.assertIn('torchaudio==2.11.0+cu128', requirements)
-        self.assertIn('transformers==5.17.0', requirements)
-        self.assertIn('torch==2.10.0', (ROOT / 'examples/transformers/requirements.txt').read_text())
         guide = (ROOT / 'examples/transformers/README.md').read_text()
+        self.assertIn("whl/cpu torch torchaudio", guide)
+        self.assertIn("whl/cu128 torch torchaudio", guide)
         for marker in ('--device cuda --dtype bfloat16', 'requirements-gpu.txt', 'H100', '550.127.08'):
             self.assertIn(marker, guide)
 
@@ -90,10 +97,13 @@ class NativeExampleTests(unittest.TestCase):
                 native.languages_for_batch(languages, count)
 
     def test_readmes_offer_native_before_toolkit_install(self):
-        for suffix in ["", "_zh", "_ja", "_ko"]:
+        for suffix in ["", "_zh", "_ja", "_ko", "_vi"]:
             text = (ROOT / f"README{suffix}.md").read_text()
             self.assertIn("examples/transformers/", text)
-            self.assertLess(text.index("transformers==5.17.0"), text.index("pip install -r requirements.txt"))
+            command = next(line for line in text.splitlines() if "pip install" in line and "transformers" in line)
+            self.assertIn('"transformers>=5.17.0"', command)
+            self.assertNotRegex(command, r"==|--upgrade| -U\b")
+            self.assertLess(text.index(command), text.index("pip install -r requirements.txt"))
 
     def test_notebook_is_unexecuted_and_python_cells_parse(self):
         notebook = json.loads((ROOT / "examples/colab/fun_asr_nano_transformers.ipynb").read_text())

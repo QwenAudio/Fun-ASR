@@ -86,10 +86,10 @@ Fun-ASR 是通义实验室推出的端到端语音识别模型家族，不同 ch
 
 # Transformers 原生快速开始
 
-直接使用已发布的 Transformers 5.17.0，不需要安装 FunASR 工具库或执行模型仓库的远程 Python 代码。基础 Nano 支持中、英、日；31 语言 MLT 是另一个 checkpoint。
+使用 Transformers 5.17.0 或更高版本。下方命令会保留已安装且满足要求的包。请确保 torch 与 torchaudio 的版本和硬件后端匹配。无需安装 FunASR 工具库或执行模型仓库的远程 Python 代码。基础 Nano 支持中、英、日；31 语言 MLT 是另一个 checkpoint。
 
 ```bash
-python -m pip install 'transformers==5.17.0' 'torch==2.10.0' 'torchaudio==2.10.0' 'librosa==0.11.0' 'soundfile==0.13.1'
+python -m pip install "transformers>=5.17.0" torch torchaudio numpy librosa soundfile
 ```
 
 [完整 Python 示例](https://www.funasr.com/docs/native-transformers.html) · [本地音频、批处理与热词](examples/transformers/) · [Notebook](examples/colab/fun_asr_nano_transformers.ipynb) · [Space](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano)
