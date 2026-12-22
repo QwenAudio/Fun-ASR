@@ -5,9 +5,11 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 import subprocess
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 
@@ -91,21 +93,19 @@ def group_segments_into_chunks(segments: list, max_duration: float) -> list[list
     sorted_segs = sorted(segments, key=lambda s: s.get("start_time", 0))
     chunks = []
     current_chunk = []
-    chunk_start = None
+    limit = Decimal(str(max_duration))
+    chunk_deadline = None
 
     for seg in sorted_segs:
         seg_start = seg.get("start_time", 0)
         seg_end = seg.get("end_time", 0)
 
-        if chunk_start is None:
-            chunk_start = seg_start
-            current_chunk.append(seg)
-        elif (seg_end - chunk_start) <= max_duration:
-            current_chunk.append(seg)
-        else:
-            chunks.append(current_chunk)
-            current_chunk = [seg]
-            chunk_start = seg_start
+        if chunk_deadline is None or Decimal(str(seg_end)) > chunk_deadline:
+            if current_chunk:
+                chunks.append(current_chunk)
+            current_chunk = []
+            chunk_deadline = Decimal(str(seg_start)) + limit
+        current_chunk.append(seg)
 
     if current_chunk:
         chunks.append(current_chunk)
@@ -114,11 +114,18 @@ def group_segments_into_chunks(segments: list, max_duration: float) -> list[list
 
 
 def chunk_whole_audio(duration: float, max_duration: float) -> list[tuple[float, float]]:
+    if not math.isfinite(max_duration) or max_duration <= 0:
+        raise ValueError("max_duration must be finite and positive")
+    if not math.isfinite(duration):
+        raise ValueError("audio duration must be finite")
+    # Build boundaries in decimal seconds so an exact multiple has no residual slice.
+    total = Decimal(str(duration))
+    step = Decimal(str(max_duration))
     chunks = []
-    start = 0.0
-    while start < duration:
-        end = min(start + max_duration, duration)
-        chunks.append((start, end))
+    start = Decimal(0)
+    while start < total:
+        end = min(start + step, total)
+        chunks.append((float(start), float(end)))
         start = end
     return chunks
 
@@ -215,6 +222,8 @@ def main():
     parser.add_argument("--oss-endpoint", default=None)
     args = parser.parse_args()
 
+    if not math.isfinite(args.max_duration) or args.max_duration <= 0:
+        parser.error("--max-duration must be finite and positive")
     if args.skip_audio and args.oss_upload_prefix:
         parser.error("--skip-audio cannot be combined with --oss-upload-prefix")
 
