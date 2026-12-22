@@ -83,7 +83,11 @@ class JapaneseNormalizerTest(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as temp_dir:
             explicit_dict = Path(temp_dir) / "open_jtalk_dic_utf_8-1.11"
-            explicit_dict.symlink_to(default_dict, target_is_directory=True)
+            try:
+                explicit_dict.symlink_to(default_dict, target_is_directory=True)
+            except OSError:
+                # Windows may require extra privileges to create directory symlinks.
+                shutil.copytree(default_dict, explicit_dict)
             explicit_jtalk = whisper_mix_normalize.configure_open_jtalk_dict(
                 explicit_dict
             )
