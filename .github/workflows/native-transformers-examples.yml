@@ -2,10 +2,10 @@ name: Native Transformers examples
 
 on:
   pull_request:
-    paths: ['README*.md', 'examples/**', 'tests/**', 'client_test.py', 'client_python.py', 'docs/realtime_demo.md', 'docs/finetune*.md', 'tools/scp2jsonl.py', 'tools/sdr_eval_demo/score_sdr.py', 'finetune.sh', '.github/workflows/native-transformers-examples.yml']
+    paths: ['README*.md', 'examples/**', 'tests/**', 'client_test.py', 'client_python.py', 'docs/realtime_demo.md', 'docs/finetune*.md', 'tools/scp2jsonl.py', 'tools/sdr_eval_demo/*.py', 'finetune.sh', '.github/workflows/native-transformers-examples.yml']
   push:
     branches: [main, 'codex/transformers-first-*']
-    paths: ['README*.md', 'examples/**', 'tests/**', 'client_test.py', 'client_python.py', 'docs/realtime_demo.md', 'docs/finetune*.md', 'tools/scp2jsonl.py', 'tools/sdr_eval_demo/score_sdr.py', 'finetune.sh', '.github/workflows/native-transformers-examples.yml']
+    paths: ['README*.md', 'examples/**', 'tests/**', 'client_test.py', 'client_python.py', 'docs/realtime_demo.md', 'docs/finetune*.md', 'tools/scp2jsonl.py', 'tools/sdr_eval_demo/*.py', 'finetune.sh', '.github/workflows/native-transformers-examples.yml']
 
 permissions:
   contents: read
@@ -15,6 +15,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Ensure FFmpeg and ffprobe are available for media tests
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version
+          ffprobe -version
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -23,8 +31,9 @@ jobs:
         run: python -m pip install 'numpy==1.26.4' 'librosa==0.11.0' scipy 'soundfile==0.13.1' 'pytest==8.4.2' 'websockets==16.0'
       - name: Validate examples and documentation without downloading weights
         run: >-
-          python -m pytest -q tests/test_transformers_quickstart.py
+          python -m pytest -q -rs tests/test_transformers_quickstart.py
           tests/test_examples_smoke.py tests/test_funasr_requirement.py
           tests/test_timestamp_documentation.py tests/test_moss_ecosystem_docs.py
           tests/test_streaming_client_collection.py
-          tests/test_file_client_session.py tests/test_scp2jsonl.py tests/test_sdr_scoring.py
+          tests/test_file_client_session.py tests/test_scp2jsonl.py
+          tests/test_sdr_scoring.py tests/test_sdr_chunking.py
