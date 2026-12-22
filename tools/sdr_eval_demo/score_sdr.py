@@ -210,7 +210,7 @@ def compute_jer(ref_matrix: np.ndarray, sys_matrix: np.ndarray) -> dict:
     if n_ref == 0:
         return {"jer": 100.0}
     if n_sys == 0:
-        return {"jer": 100.0}
+        return {"jer": 100.0, "per_spk_jer": [100.0] * n_ref}
     ref_durs = ref_matrix.sum(axis=0).astype(np.float64)
     sys_durs = sys_matrix.sum(axis=0).astype(np.float64)
     intersect = ref_matrix.T.astype(np.float64) @ sys_matrix.astype(np.float64)
