@@ -41,10 +41,10 @@ CPU/エッジ端末では、Fun-ASR-Nano を llama.cpp / GGUF ランタイムで
 
 # Transformers ネイティブクイックスタート
 
-リリース済み Transformers 5.17.0 で音声を文字起こしできます。FunASR toolkit やリモート Python コードは不要です。Nano は中国語・英語・日本語に対応し、31 言語の MLT は別 checkpoint です。
+Transformers 5.17.0 以降を使用します。以下のコマンドは要件を満たす既存のパッケージを保持します。ハードウェアに合わせて torch と torchaudio のバージョンを揃えてください。FunASR toolkit やリモート Python コードは不要です。Nano は中国語・英語・日本語に対応し、31 言語の MLT は別 checkpoint です。
 
 ```bash
-python -m pip install 'transformers==5.17.0' 'torch==2.10.0' 'torchaudio==2.10.0' 'librosa==0.11.0' 'soundfile==0.13.1'
+python -m pip install "transformers>=5.17.0" torch torchaudio numpy librosa soundfile
 ```
 
 [Python ガイド](https://www.funasr.com/en/docs/native-transformers.html) · [ローカル音声・バッチ・キーワード](examples/transformers/) · [Notebook](examples/colab/fun_asr_nano_transformers.ipynb) · [Space](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano)

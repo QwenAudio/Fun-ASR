@@ -18,13 +18,14 @@ git clone https://github.com/QwenAudio/Fun-ASR.git
 cd Fun-ASR
 ```
 
-Use an isolated environment. This reproducible recipe was exercised on Linux
-x86-64, Python 3.12 and CPU; it does not upgrade your existing serving environment.
+Already have matching torch and torchaudio builds? Start with the
+`pip install -r` step to keep compatible packages. For a fresh Linux x86-64
+CPU environment, run the full block. Keep your serving environment separate.
 
 ```bash
 python3.12 -m venv .venv-native
 . .venv-native/bin/activate
-python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.10.0+cpu' 'torchaudio==2.10.0+cpu'
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch torchaudio
 python -m pip install -r examples/transformers/requirements.txt
 python -m pip check
 python examples/transformers/transcribe.py
@@ -110,16 +111,19 @@ EOS is a generation boundary, not proof that every word was recognized.
 
 ## CUDA: an isolated, tested recipe
 
-Use a separate environment for this GPU recipe; do not install the CPU
-requirements into it. It was functionally tested on Linux x86-64, Python 3.12,
-an NVIDIA H100 80 GB and driver **550.127.08**, with PyTorch/torchaudio
-**2.11.0+cu128** and Transformers **5.17.0**. Other GPU/driver combinations need
-their own validation.
+For an existing CUDA environment with matching torch and torchaudio builds,
+start at the `pip install -r` step. For a fresh environment, choose the wheel
+index for your driver. The example below uses CUDA 12.8.
+
+The original checks used Linux x86-64, Python 3.12, an NVIDIA H100 80 GB,
+driver **550.127.08**, PyTorch/torchaudio **2.11.0+cu128** and Transformers
+**5.17.0**. The commands can install newer packages. Validate your combination
+before deployment.
 
 ```bash
 python3.12 -m venv .venv-native-gpu
 . .venv-native-gpu/bin/activate
-python -m pip install --index-url https://download.pytorch.org/whl/cu128 'torch==2.11.0+cu128' 'torchaudio==2.11.0+cu128'
+python -m pip install --index-url https://download.pytorch.org/whl/cu128 torch torchaudio
 python -m pip install -r examples/transformers/requirements-gpu.txt
 python -m pip check
 python examples/transformers/transcribe.py --device cuda --dtype float32

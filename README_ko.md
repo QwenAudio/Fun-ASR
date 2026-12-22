@@ -41,10 +41,10 @@ CPU/엣지 환경에서는 Fun-ASR-Nano를 llama.cpp / GGUF 런타임으로 단�
 
 # Transformers 네이티브 빠른 시작
 
-정식 Transformers 5.17.0으로 음성을 전사합니다. FunASR toolkit 설치나 원격 Python 코드가 필요 없습니다. 기본 Nano는 중국어·영어·일본어를 지원하며 31개 언어의 MLT는 별도 checkpoint입니다.
+Transformers 5.17.0 이상을 사용하세요. 아래 명령은 요구 사항을 충족하는 기존 패키지를 유지합니다. 하드웨어에 맞는 동일한 버전의 torch와 torchaudio를 사용하세요. FunASR toolkit 설치나 원격 Python 코드가 필요 없습니다. 기본 Nano는 중국어·영어·일본어를 지원하며 31개 언어의 MLT는 별도 checkpoint입니다.
 
 ```bash
-python -m pip install 'transformers==5.17.0' 'torch==2.10.0' 'torchaudio==2.10.0' 'librosa==0.11.0' 'soundfile==0.13.1'
+python -m pip install "transformers>=5.17.0" torch torchaudio numpy librosa soundfile
 ```
 
 [Python 가이드](https://www.funasr.com/en/docs/native-transformers.html) · [로컬 오디오·배치·키워드](examples/transformers/) · [Notebook](examples/colab/fun_asr_nano_transformers.ipynb) · [Space](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano)
