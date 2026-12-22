@@ -6,11 +6,41 @@ import unittest
 import wave
 from pathlib import Path
 
+from tools.sdr_eval_demo.split_chunks_by_dur_sdr import (
+    chunk_whole_audio,
+    group_segments_into_chunks,
+)
+
 
 SCRIPT = Path(__file__).resolve().parents[1] / "tools/sdr_eval_demo/split_chunks_by_dur_sdr.py"
 
 
 class TestSdrChunking(unittest.TestCase):
+    def test_invalid_limit_is_rejected_before_opening_the_manifest(self):
+        for limit in ("0", "-1", "nan", "inf"):
+            with self.subTest(limit=limit), tempfile.TemporaryDirectory() as directory:
+                result = subprocess.run(
+                    [sys.executable, str(SCRIPT), "--max-duration", limit,
+                     "--input-jsonl", "missing.jsonl", "--output-jsonl", "out.jsonl",
+                     "--cache-dir", "cache"],
+                    cwd=directory, capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("--max-duration must be finite and positive", result.stderr)
+
+    def test_fractional_limit_does_not_add_an_empty_chunk(self):
+        chunks = chunk_whole_audio(1.0, 0.1)
+        self.assertEqual(chunks, [(i / 10, (i + 1) / 10) for i in range(10)])
+        self.assertEqual(chunk_whole_audio(1.025, 0.1), chunks + [(1.0, 1.025)])
+
+    def test_complete_segments_can_end_exactly_at_the_fractional_limit(self):
+        segments = [
+            {"start_time": 0.3, "end_time": 0.35},
+            {"start_time": 0.35, "end_time": 0.4},
+            {"start_time": 0.4, "end_time": 0.45},
+        ]
+        self.assertEqual(group_segments_into_chunks(segments, 0.1), [segments[:2], segments[2:]])
+
     def test_same_filename_in_different_directories(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
