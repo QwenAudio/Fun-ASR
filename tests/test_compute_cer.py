@@ -112,6 +112,21 @@ class ScoringCoverageTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.strip(), "files=2  micro-CER=0.00%  RTF=0.2500 (4.0x real-time)")
 
+    def test_rtf_uses_only_matched_timing_and_duration(self):
+        refs = [
+            {"id": "timed", "ref": "甲乙", "duration": 4},
+            {"id": "no duration", "ref": "丙"},
+            {"id": "no timing", "ref": "丁", "duration": 8},
+        ]
+        transcripts = {"timed": "甲乙", "no duration": "", "no timing": "丁"}
+        result = self.score(refs, transcripts, timing="timed 1\nno duration 3\n", isolated=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "files=3  micro-CER=25.00%  RTF=0.2500 (4.0x real-time)")
+
+        result = self.score(refs, transcripts, timing="no duration 3\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "files=3  micro-CER=25.00%")
+
     def test_exact_and_empty_files_both_count(self):
         refs = [{"key": "u", "ref": "你好"}]
         for text, expected in (("你好", "0.00%"), ("", "100.00%")):
