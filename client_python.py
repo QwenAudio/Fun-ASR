@@ -38,14 +38,11 @@ import subprocess
 import sys
 import tempfile
 
-import numpy as np
-
 try:
     import websockets
     from websockets.exceptions import ConnectionClosed
 except ImportError:
-    print("Please install websockets: pip install websockets")
-    sys.exit(1)
+    websockets = None  # Offline examples also use the subtitle writer.
 
 
 SAMPLE_RATE = 16000
@@ -162,6 +159,7 @@ async def run_mic(args):
 async def run_file(args):
     """Stream an audio file."""
     try:
+        import numpy as np
         import soundfile as sf
     except ImportError:
         print("Please install soundfile: pip install soundfile")
@@ -355,7 +353,11 @@ def render_export(rows, suffix):
 
 def save_final(path, data, show_spk):
     """Publish a complete file without replacing a concurrent writer's result."""
-    rows = final_rows(data, show_spk)
+    save_rows(path, final_rows(data, show_spk))
+
+
+def save_rows(path, rows):
+    """Atomically save validated millisecond cues without overwriting an existing file."""
     try:
         content = render_export(rows, path.suffix.lower()).encode("utf-8")
         tmp = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
@@ -388,6 +390,8 @@ def positive_seconds(value):
 
 
 def main():
+    if websockets is None:
+        sys.exit("Please install websockets: pip install websockets")
     parser = argparse.ArgumentParser(description="Fun-ASR-Nano Python Client")
     parser.add_argument("--server", type=str, default="ws://localhost:10095")
     source = parser.add_mutually_exclusive_group(required=True)

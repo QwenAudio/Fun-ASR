@@ -138,3 +138,76 @@ def test_repeated_singleton_keys_preserve_both_clips(nano):
 def test_mismatched_keys_cannot_silently_relabel_clips(nano):
     with pytest.raises(ValueError, match="key"):
         transcribe(nano, [torch.ones(1), torch.ones(2)], key=["a"])
+
+
+class ByteTokenizer:
+    """A small byte vocabulary with a merged prefix and literal U+FFFD."""
+
+    def __init__(self):
+        self.encoding = SimpleNamespace(decode_single_token_bytes=self.pieces.__getitem__)
+
+    pieces = {
+        1: b"Hi ",
+        2: "郗".encode()[:2],
+        3: "郗".encode()[2:],
+        4: b"!",
+        5: "�".encode(),
+        6: b"\xf0",
+        7: b"\x9f\x8e",
+        8: b"\xb8",
+        9: b"\xff",
+        10: b" A\xe9",
+    }
+
+    def decode(self, ids):
+        return b"".join(self.pieces[i] for i in ids).decode(errors="replace")
+
+
+@pytest.mark.parametrize("readable", [True, False, None])
+def test_ctc_byte_timestamps_preserve_text_and_span(nano, readable):
+    ids = [1, 2, 3, 6, 7, 8, 4]
+    nano.blank_id = 0
+    nano.ctc_decoder = lambda x, lengths: (
+        torch.nn.functional.one_hot(x[..., 0].long(), 11).float() * 12, lengths
+    )
+    nano.ctc = SimpleNamespace(log_softmax=lambda x: x.log_softmax(-1))
+    nano.ctc_tokenizer = ByteTokenizer()
+    nano.ctc_tokenizer.encode = lambda text: ids
+    tokenizer = SimpleNamespace(encode=lambda text: [1], batch_decode=lambda *a, **k: ["Hi 郗🎸!"])
+    options = {} if readable is None else {"merge_byte_tokens": readable}
+    rows, _ = nano.inference(
+        [torch.tensor([1, 2, 0, 3, 6, 7, 8, 4], dtype=torch.float32)],
+        tokenizer=tokenizer,
+        frontend=SimpleNamespace(fs=16000, frame_shift=10, lfr_n=1),
+        device="cpu",
+        **options,
+    )
+    assert rows[0]["text"] == rows[0]["ctc_text"] == "Hi 郗🎸!"
+    for field in ("timestamps", "ctc_timestamps"):
+        items = rows[0][field]
+        if readable:
+            assert [item["token"] for item in items] == ["Hi ", "郗", "🎸", "!"]
+            assert [(x["start_time"], x["end_time"]) for x in items] == [
+                (0, 0.06), (0.06, 0.24), (0.24, 0.42), (0.42, 0.48)
+            ]
+        else:
+            assert [item["token"] for item in items] == ["Hi ", "�", "�", "�", "��", "�", "!"]
+        assert all(x["score"] == 1.0 for x in items)
+
+
+def test_merge_preserves_literal_replacement_and_incomplete_input():
+    def decode(ids):
+        items = [
+            dict(token=token, start_time=i, end_time=i + 1, score=round(0.9 - i / 10, 2))
+            for i, token in enumerate(ids)
+        ]
+        return model._decode_timestamp_tokens(items, ByteTokenizer(), merge_byte_tokens=True)
+
+    assert decode([]) == []
+    assert [x["token"] for x in decode([5, 2, 3, 5, 2, 4, 9, 6])] == [
+        "�", "郗", "�", "�", "!", "�", "�"
+    ]
+    assert decode([10, 3])[0]["token"] == " A�"
+    assert decode([6, 7, 8]) == [
+        {"token": "🎸", "start_time": 0, "end_time": 0.18, "score": 0.7}
+    ]
