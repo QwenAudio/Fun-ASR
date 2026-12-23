@@ -187,7 +187,7 @@ def compute_der_microseg(ref_segs: list[dict], sys_segs: list[dict],
 
 
 def segments_to_frames(segments: list[dict], duration: float,
-                       frame_rate: int = DEFAULT_FRAME_RATE) -> tuple[np.ndarray, list[str]]:
+                       frame_rate: float = DEFAULT_FRAME_RATE) -> tuple[np.ndarray, list[str]]:
     step = 1.0 / frame_rate
     n_frames = int(duration / step)
     if not segments:
@@ -536,7 +536,7 @@ def offset_segments(segments: list[dict], offset: float) -> list[dict]:
     return result
 
 
-def score_sample(sample: dict, frame_rate: int = DEFAULT_FRAME_RATE,
+def score_sample(sample: dict, frame_rate: float = DEFAULT_FRAME_RATE,
                  collar: float = 0.0) -> dict:
     chunk_range = sample.get("chunk_range")
     if chunk_range:
@@ -574,7 +574,7 @@ def score_sample(sample: dict, frame_rate: int = DEFAULT_FRAME_RATE,
     }
 
 
-def score_all(samples: list[dict], collar: float, frame_rate: int) -> dict:
+def score_all(samples: list[dict], collar: float, frame_rate: float) -> dict:
     ders = []
     jers = []
     all_spk_jers = []
@@ -754,6 +754,12 @@ def main():
                         help="Model path for output metadata")
 
     args = parser.parse_args()
+    if not np.isfinite(args.resolution) or args.resolution <= 0:
+        parser.error("--resolution must be a finite positive number of milliseconds")
+    # Keep fractional frame rates, e.g. 30 ms corresponds to 33 1/3 Hz.
+    frame_rate = 1000.0 / args.resolution
+    if not np.isfinite(frame_rate):
+        parser.error("--resolution is too small to represent the frame rate")
 
     input_path = Path(args.input)
     if not input_path.exists():
@@ -823,7 +829,6 @@ def main():
               f"tcpWER={wm['tcpWER_all']:.2f}%")
 
 
-    frame_rate = int(1000.0 / args.resolution)
     results = {}
 
     for collar in args.collar:
