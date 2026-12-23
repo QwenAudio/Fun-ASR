@@ -77,7 +77,8 @@ def prepare(src, dest, track, channel):
     # Match FFmpeg's input start offset. Fill any delay between video and audio
     # with silence. Resample *after* selecting the channel.
     filters = [f"pan=mono|c0={pan}", f"aresample={RATE}:async=1:first_pts=0"]
-    if "duration" in stream:
+    # For standalone MP3s, ffprobe may underestimate duration from the bitrate.
+    if "duration" in stream and src.suffix.lower() != ".mp3":
         # A decoded AAC frame can extend past the end of an MP4 edit.
         origin = max(0, float(info["format"].get("start_time", 0)))
         start = float(stream.get("start_time", origin))
