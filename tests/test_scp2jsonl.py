@@ -47,11 +47,25 @@ def convert(tmp_path, monkeypatch, open_url):
     return run, tokenizer.from_pretrained
 
 
-def _wav(path, samples):
+def _wav(path, samples, rate=16000):
     with wave.open(str(path), "wb") as stream:
-        stream.setparams((1, 2, 16000, samples, "NONE", ""))
+        stream.setparams((1, 2, rate, samples, "NONE", ""))
         stream.writeframes(b"\0\0" * samples)
     return path
+
+
+@pytest.mark.parametrize("rate", [8000, 16000, 48000])
+def test_speech_length_counts_complete_frames(tmp_path, convert, rate):
+    run, _ = convert
+    # At 1.005 s the 99th 25 ms window ends exactly on the last sample.
+    boundary = rate * 1005 // 1000
+    samples = [rate // 100, boundary - 1, boundary, boundary + 1]
+    paths = [_wav(tmp_path / f"{n}.wav", n, rate) for n in samples]
+    scp = "".join(f"u{i} {path}\n" for i, path in enumerate(paths))
+    text = "".join(f"u{i} sample\n" for i in range(len(paths)))
+    run(scp, text)
+    lines = (tmp_path / "output.jsonl").read_text(encoding="utf-8").splitlines()
+    assert [json.loads(line)["speech_length"] for line in lines] == [0, 98, 99, 99]
 
 
 def test_local_path_starting_with_http(tmp_path, convert, open_url, monkeypatch):
