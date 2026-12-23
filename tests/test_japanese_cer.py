@@ -8,6 +8,15 @@ from tools import compute_ja_cer, whisper_mix_normalize
 
 
 class JapaneseNormalizerTest(unittest.TestCase):
+    def test_normalizing_in_place_preserves_the_transcript(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "text"
+            path.write_text("utt hello\n", encoding="utf-8")
+            original = path.read_bytes()
+            with self.assertRaisesRegex(ValueError, "output path"):
+                whisper_mix_normalize.normalize_text(path, str(path))
+            self.assertEqual(original, path.read_bytes())
+
     def test_kana_normalization_outputs_character_sequence(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
@@ -117,6 +126,29 @@ class JapaneseNormalizerTest(unittest.TestCase):
 
 
 class JapaneseCerTest(unittest.TestCase):
+    def test_detects_collisions_before_normalizing_either_input(self):
+        with (
+            tempfile.TemporaryDirectory() as temp_dir,
+            mock.patch.object(compute_ja_cer.shutil, "which", return_value="compute-wer"),
+            mock.patch.object(compute_ja_cer, "normalize_text") as normalize,
+            mock.patch.object(compute_ja_cer.subprocess, "run") as run,
+        ):
+            root = Path(temp_dir)
+            for ref, hyp, report in (
+                ("ref", "hyp", "ref"),
+                ("ref", "hyp", "hyp"),
+                ("ref", "reference.kana.txt", "report"),
+                ("hypothesis.kana.txt", "hyp", "report"),
+                ("ref", "hyp", "reference.kana.txt"),
+            ):
+                with self.subTest(ref=ref, hyp=hyp, report=report):
+                    with self.assertRaisesRegex(ValueError, "output path"):
+                        compute_ja_cer.compute_ja_cer(
+                            root / ref, root / hyp, root / report, normalized_dir=root
+                        )
+            normalize.assert_not_called()
+            run.assert_not_called()
+
     def test_runs_compute_wer_on_normalized_files(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
