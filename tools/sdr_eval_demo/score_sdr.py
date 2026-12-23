@@ -476,7 +476,8 @@ def score_wer_all(samples: list[dict], mode: str, tcp_collar: float,
     # Keep both length-filtered and all-reference corpus scores.
     agg_clean = blank()
     agg_all = blank()
-    details = {}
+    # Keep one entry per chunk, including repeated or missing display IDs.
+    details = []
     cnt = {"hallu": 0, "trunc": 0, "clean": 0, "no_ref": 0}
 
     for sample in samples:
@@ -490,7 +491,7 @@ def score_wer_all(samples: list[dict], mode: str, tcp_collar: float,
                     agg_all[k][f] += m[k][f]
                     if status == "clean":
                         agg_clean[k][f] += m[k][f]
-        details[sample.get("id", "")] = {
+        details.append({
             "WER": _rate(m["wer"]["errors"], m["wer"]["length"]),
             "cpWER": _rate(m["cpwer"]["errors"], m["cpwer"]["length"]),
             "tcpWER": _rate(m["tcpwer"]["errors"], m["tcpwer"]["length"]),
@@ -498,7 +499,7 @@ def score_wer_all(samples: list[dict], mode: str, tcp_collar: float,
             "hyp_words": m["hyp_words"],
             "len_ratio": round(m["hyp_words"] / m["ref_words"], 2) if m["ref_words"] else None,
             "status": status,
-        }
+        })
 
     scored = cnt["hallu"] + cnt["trunc"] + cnt["clean"]
     metrics = {"wer_scored_count": scored, "wer_noref_count": cnt["no_ref"]}
@@ -838,12 +839,10 @@ def main():
         result = score_all(entries, collar, frame_rate)
 
         result["metrics"].update(wm)
-        for d in result["eval_details"]:
-            wd = wer_all["details"].get(d["id"])
-            if wd:
-                d.update({"WER": wd["WER"], "cpWER": wd["cpWER"],
-                          "tcpWER": wd["tcpWER"], "len_ratio": wd["len_ratio"],
-                          "status": wd["status"]})
+        for d, wd in zip(result["eval_details"], wer_all["details"], strict=True):
+            d.update({"WER": wd["WER"], "cpWER": wd["cpWER"],
+                      "tcpWER": wd["tcpWER"], "len_ratio": wd["len_ratio"],
+                      "status": wd["status"]})
         result["eval_params"] = {
             "collar": collar,
             "frame_resolution_ms": args.resolution,
