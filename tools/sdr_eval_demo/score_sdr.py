@@ -302,82 +302,71 @@ def extract_words(segments: list[dict], text_key: str, mode: str,
     return words
 
 
-def _levenshtein_matrix(ref: list, hyp: list,
-                        overlap_mask: 'np.ndarray | None' = None) -> np.ndarray:
-
-
+def _edit_counts(ref: list, hyp: list, ref_int=None, hyp_int=None) -> dict:
+    """Keep one traceback byte per cell and compute costs one row at a time."""
     n, m = len(ref), len(hyp)
-    D = np.empty((n + 1, m + 1), dtype=np.int32)
-    D[0] = np.arange(m + 1, dtype=np.int32)
-    if m == 0:
-        D[:, 0] = np.arange(n + 1, dtype=np.int32)
-        return D
-    hyp_arr = np.array(hyp, dtype=object)
-    j_idx = np.arange(m + 1, dtype=np.int64)
-    for i in range(1, n + 1):
-        prev = D[i - 1].astype(np.int64)
-        sub_cost = np.where(hyp_arr == ref[i - 1], 0, 1).astype(np.int64)
-        if overlap_mask is not None:
-            sub_cost = np.where(overlap_mask[i - 1], sub_cost, _INF)
-        diag = prev[:-1] + sub_cost
+    if not n or not m:
+        return {"errors": n + m, "length": n, "ins": m, "del": n, "sub": 0, "cor": 0}
+
+    diagonal, deletion, insertion = 0, 1, 2
+    trace = np.empty((n, m), dtype=np.uint8)
+    hyp_arr = np.asarray(hyp, dtype=object)
+    if ref_int is not None:
+        starts = np.asarray([start for start, _ in hyp_int])
+        ends = np.asarray([end for _, end in hyp_int])
+
+    j_idx = np.arange(m + 1, dtype=np.int32)
+    prev = j_idx
+    for i, token in enumerate(ref):
+        diag = prev[:-1] + (hyp_arr != token)
+        if ref_int is not None:
+            start, end = ref_int[i]
+            diag[~((start < ends) & (end > starts))] = _INF
         up = prev[1:] + 1
-        tentative = np.empty(m + 1, dtype=np.int64)
-        tentative[0] = i
-        tentative[1:] = np.minimum(diag, up)
-        a = tentative - j_idx
-        D[i] = (np.minimum.accumulate(a) + j_idx).astype(np.int32)
-    return D
+        row = np.empty_like(prev)
+        row[0] = i + 1
+        row[1:] = np.minimum(diag, up)
+        row -= j_idx
+        np.minimum.accumulate(row, out=row)
+        row += j_idx
 
+        # Preserve the traceback priority on ties: diagonal, deletion, insertion.
+        trace[i] = np.where(row[1:] == diag, diagonal,
+                            np.where(row[1:] == up, deletion, insertion))
+        prev = row
 
-def _backtrack(D: np.ndarray, ref: list, hyp: list,
-               overlap_mask: 'np.ndarray | None' = None) -> dict:
-
-    i, j = len(ref), len(hyp)
+    i, j = n, m
     ins = dele = sub = cor = 0
-    while i > 0 or j > 0:
-        if i > 0 and j > 0:
-            allow = True if overlap_mask is None else bool(overlap_mask[i - 1, j - 1])
-            if allow:
-                c = 0 if hyp[j - 1] == ref[i - 1] else 1
-                if int(D[i, j]) == int(D[i - 1, j - 1]) + c:
-                    if c == 0:
-                        cor += 1
-                    else:
-                        sub += 1
-                    i -= 1; j -= 1
-                    continue
-        if i > 0 and int(D[i, j]) == int(D[i - 1, j]) + 1:
-            dele += 1; i -= 1
-        elif j > 0 and int(D[i, j]) == int(D[i, j - 1]) + 1:
-            ins += 1; j -= 1
-        elif i > 0:
-            dele += 1; i -= 1
+    while i and j:
+        direction = int(trace[i - 1, j - 1])
+        if direction == diagonal:
+            if ref[i - 1] == hyp[j - 1]:
+                cor += 1
+            else:
+                sub += 1
+            i -= 1
+            j -= 1
+        elif direction == deletion:
+            dele += 1
+            i -= 1
         else:
-            ins += 1; j -= 1
-    return {"ins": ins, "del": dele, "sub": sub, "cor": cor}
+            ins += 1
+            j -= 1
+    dele += i
+    ins += j
+    return {"errors": ins + dele + sub, "length": n,
+            "ins": ins, "del": dele, "sub": sub, "cor": cor}
 
 
 def levenshtein(ref: list, hyp: list) -> dict:
-    D = _levenshtein_matrix(ref, hyp)
-    bt = _backtrack(D, ref, hyp)
-    return {"errors": int(D[len(ref), len(hyp)]), "length": len(ref), **bt}
+    """Count edits without time constraints."""
+    return _edit_counts(ref, hyp)
 
 
 def tc_levenshtein(ref: list, hyp: list,
                    ref_int: list, hyp_int: list) -> dict:
-
-    n, m = len(ref), len(hyp)
-    if n and m:
-        rs = np.array([x[0] for x in ref_int])[:, None]
-        re_ = np.array([x[1] for x in ref_int])[:, None]
-        hs = np.array([x[0] for x in hyp_int])[None, :]
-        he = np.array([x[1] for x in hyp_int])[None, :]
-        overlap = (rs < he) & (re_ > hs)
-    else:
-        overlap = np.zeros((n, m), dtype=bool)
-    D = _levenshtein_matrix(ref, hyp, overlap_mask=overlap)
-    bt = _backtrack(D, ref, hyp, overlap_mask=overlap)
-    return {"errors": int(D[n, m]), "length": n, **bt}
+    """Only allow matches and substitutions on overlapping token intervals."""
+    return _edit_counts(ref, hyp, ref_int, hyp_int)
 
 
 def _min_permutation(ref_by_spk: dict, hyp_by_spk: dict, dist_fn) -> dict:
