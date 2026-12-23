@@ -8,9 +8,9 @@ import tempfile
 from pathlib import Path
 
 if __package__:
-    from .whisper_mix_normalize import normalize_text
+    from .whisper_mix_normalize import normalize_text, validate_output_paths
 else:  # Support ``python tools/compute_ja_cer.py``.
-    from whisper_mix_normalize import normalize_text
+    from whisper_mix_normalize import normalize_text, validate_output_paths
 
 
 def compute_ja_cer(
@@ -44,6 +44,10 @@ def compute_ja_cer(
     try:
         reference_norm = normalized_path / "reference.kana.txt"
         hypothesis_norm = normalized_path / "hypothesis.kana.txt"
+        validate_output_paths(
+            [reference, hypothesis],
+            [reference_norm, hypothesis_norm, output_file],
+        )
         normalize_text(
             reference,
             reference_norm,

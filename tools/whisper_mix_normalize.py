@@ -86,6 +86,19 @@ def safe_ja_g2p(text, kana=True, max_length=100, jtalk=None):
         ) from exc
 
 
+def validate_output_paths(inputs, outputs):
+    """Keep transcript inputs and each planned output distinct before writing."""
+    used = [Path(path).resolve() for path in inputs]
+    for path in outputs:
+        target = Path(path).resolve()
+        for previous in used:
+            if target == previous or (
+                target.exists() and previous.exists() and target.samefile(previous)
+            ):
+                raise ValueError(f"Conflicting output path: {path} refers to {previous}")
+        used.append(target)
+
+
 def normalize_text(
     srcfn,
     dstfn,
@@ -94,6 +107,7 @@ def normalize_text(
     input_format="id-text",
 ):
     """Normalize an utterance transcript file for ASR scoring."""
+    validate_output_paths([srcfn], [dstfn])
     jtalk = configure_open_jtalk_dict(open_jtalk_dict) if kana else None
     if input_format not in {"id-text", "path-id-text"}:
         raise ValueError(f"unsupported input format: {input_format}")
