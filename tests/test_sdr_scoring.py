@@ -1,9 +1,44 @@
+import json
+import sys
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
-from tools.sdr_eval_demo.score_sdr import score_all
+from tools.sdr_eval_demo.score_sdr import main, score_all
 
 
 class TestSdrScoring(unittest.TestCase):
+    def test_cli_uses_requested_jer_resolution(self):
+        sample = {
+            "id": "half",
+            "segments_ref": [{"speaker_id": "A", "start_time": 0, "end_time": 3}],
+            "model_infer_result": "[X|0-1.5] hello",
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            for ms in (10, 30, 1500):
+                source = Path(folder) / f"pred_{ms}.jsonl"
+                source.write_text(json.dumps(sample) + "\n", encoding="utf-8")
+                argv = ["score_sdr.py", "--input", str(source), "--resolution", str(ms)]
+                with self.subTest(ms=ms), patch.object(sys, "argv", argv):
+                    main()
+                    output = source.with_name(f"pred_{ms}_resolved.json")
+                    results = json.loads(output.read_text(encoding="utf-8"))["results"]
+                    self.assertEqual(results["eval_params"]["frame_resolution_ms"], ms)
+                    self.assertEqual(results["metrics"]["JER"], 50.0)
+
+    def test_invalid_resolution_fails_before_writing_outputs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "pred.jsonl"
+            source.write_text("{}\n", encoding="utf-8")
+            for ms in ("0", "-10", "inf", "nan", "1e-310"):
+                argv = ["score_sdr.py", "--input", str(source), "--resolution", ms]
+                with self.subTest(ms=ms), patch.object(sys, "argv", argv):
+                    with self.assertRaises(SystemExit) as error:
+                        main()
+                    self.assertEqual(error.exception.code, 2)
+                    self.assertEqual(list(Path(folder).iterdir()), [source])
+
     def test_der_matches_speakers_only_on_scored_time(self):
         sample = {
             "segments_ref": [{"speaker_id": "A", "start_time": 0, "end_time": 1}],
