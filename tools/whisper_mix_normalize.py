@@ -147,6 +147,12 @@ def normalize_text(
                     jtalk=jtalk,
                 )
 
+            # BasicTextNormalizer splits Korean quantities like 6,000명 at commas.
+            text = re.sub(
+                r"(?<![\d,.])[0-9]{1,3}(?:,[0-9]{3})+(?=[가-힣])",
+                lambda match: match.group().replace(",", ""),
+                text,
+            )
             line_arr = f"{key}\t{text}".split()
             conts = []
             language_bak = ""
