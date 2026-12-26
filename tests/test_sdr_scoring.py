@@ -74,6 +74,27 @@ class TestSdrScoring(unittest.TestCase):
         self.assertEqual(cropped["eval_details"][0]["DER_spk_err"], 0.0)
         self.assertEqual(cropped["metrics"]["JER"], full["metrics"]["JER"])
 
+    def test_cli_keeps_word_scores_in_input_order_for_repeated_ids(self):
+        reference = [{"speaker_id": "A", "start_time": 0, "end_time": 1,
+                      "raw_transcript": "hello"}]
+        rows = [
+            {"id": "same", "segments_ref": reference, "model_infer_result": "[X|0-1] hello"},
+            {"id": "same", "segments_ref": reference, "model_infer_result": "[X|0-1] bye"},
+            {"segments_ref": reference, "model_infer_result": ""},
+            {"segments_ref": reference, "model_infer_result": "[X|0-1] hello"},
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "pred.jsonl"
+            source.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+            with patch.object(sys, "argv", ["score_sdr.py", "--input", str(source)]):
+                main()
+            result = json.loads(source.with_name("pred_resolved.json").read_text(encoding="utf-8"))
+        details = result["results"]["eval_details"]
+        self.assertEqual([d["id"] for d in details], ["same", "same", "", ""])
+        for key in ("WER", "cpWER", "tcpWER"):
+            self.assertEqual([d[key] for d in details], [0, 100, 100, 0])
+        self.assertEqual([d["status"] for d in details], ["clean", "clean", "trunc", "clean"])
+
     def test_global_jer_counts_each_speaker_in_empty_hypothesis(self):
         first = {"speaker_id": "A", "start_time": 0, "end_time": 1}
         second = {"speaker_id": "B", "start_time": 1, "end_time": 2}
