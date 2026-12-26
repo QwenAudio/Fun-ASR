@@ -87,6 +87,8 @@ the CLI below for explicit audio limits and EOS diagnostics.
 
 ```bash
 python examples/transformers/transcribe.py recording.wav --language zh --keywords 开放时间
+python examples/transformers/transcribe.py "voice memo.m4a" --language en
+python examples/transformers/transcribe.py examples/reading.mp4 --language en
 python examples/transformers/transcribe.py chinese.wav english.wav --language zh en
 python examples/transformers/transcribe.py english.wav --language en --prompt 'A conversation about opening hours.'
 ```
@@ -98,11 +100,14 @@ If a keyword is also the name of a local audio file, put `--` before all inputs,
 as in `python examples/transformers/transcribe.py --keywords second.wav -- first.wav`.
 Only `first.wav` is transcribed in this last command.
 
-Files are read as float32, stereo/multichannel audio is averaged to mono, and
-non-16 kHz audio is explicitly resampled with `soxr_hq`. Original files are not
-modified. This example accepts 1-4 files and at most 60 seconds total. Longer
-recordings are rejected, not silently trimmed. Segment long audio deliberately
-or choose a [serving recipe](https://www.funasr.com/en/deploy/).
+For M4A phone recordings, MP4 or MOV, put `ffmpeg` on PATH. The CLI and
+[notebook](../colab/fun_asr_nano_transformers.ipynb) decode the first audio
+track to mono 16 kHz float32 in memory. WAV and MP3 use SoundFile without
+FFmpeg, average channels to mono and resample with `soxr_hq` when needed.
+
+Original files stay unchanged. The CLI accepts 1–4 files and rejects batches
+over 60 decoded seconds. Split longer recordings before transcription or
+choose a [serving recipe](https://www.funasr.com/en/deploy/).
 
 Output order matches input order. One language applies to all files, or give one
 per file. `keywords` and `prompt` are hints, not enforced vocabulary. Missing EOS
