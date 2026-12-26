@@ -41,6 +41,21 @@ class TestSdrChunking(unittest.TestCase):
         ]
         self.assertEqual(group_segments_into_chunks(segments, 0.1), [segments[:2], segments[2:]])
 
+    def test_cli_fails_when_all_slices_fail(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = {"audio_path": "missing.wav", "duration": 2}
+            (root / "in.jsonl").write_text(json.dumps(source))
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), "--input-jsonl", "in.jsonl",
+                 "--output-jsonl", "out.jsonl", "--cache-dir", "cache",
+                 "--max-duration", "1"],
+                cwd=root, capture_output=True, text=True,
+            )
+            self.assertEqual(result.stderr.count("ffmpeg failed"), 2)
+            self.assertEqual((root / "out.jsonl").read_text(), "")
+            self.assertEqual(result.returncode, 1)
+
     def test_same_filename_in_different_directories(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
