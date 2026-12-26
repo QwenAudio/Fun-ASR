@@ -25,16 +25,6 @@ def pick_device(device: str) -> str:
     return "cpu"
 
 
-def resolve_audio_path(audio: str | None, model_path: str) -> str:
-    if audio:
-        path = Path(audio).expanduser()
-    else:
-        path = Path(model_path) / "example" / "zh.mp3"
-    if not path.is_file():
-        raise FileNotFoundError(f"Audio file not found: {path}")
-    return str(path)
-
-
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("audio", nargs="?", help="Audio file. Defaults to model example/zh.mp3")
@@ -49,14 +39,19 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--hotwords",
         nargs="*",
-        default=["开放时间"],
-        help="Optional hotwords, separated by spaces",
+        help="Space-separated hints. Only the bundled sample defaults to 开放时间.",
     )
     parser.add_argument("--no-itn", action="store_true", help="Disable inverse text normalization")
     parser.add_argument(
         "--output", type=Path, help="Save a new .srt, .vtt or .json from native timestamps"
     )
     args = parser.parse_args()
+    if args.audio is not None:
+        args.audio = Path(args.audio).expanduser()
+        if not args.audio.is_file():
+            parser.error(f"Audio file not found: {args.audio}")
+    if args.hotwords is None:
+        args.hotwords = ["开放时间"] if args.audio is None else []
     if args.output is not None:
         args.output = args.output.expanduser()
         if args.output.suffix.lower() not in (".srt", ".vtt", ".json"):
@@ -142,10 +137,14 @@ def main() -> None:
 
     if args.output is not None and not isinstance(model.model, FunASRNano):
         raise SystemExit("Caption export requires the native Nano model from this checkout.")
-    wav_path = resolve_audio_path(args.audio, model.model_path)
+    wav_path = args.audio
+    if wav_path is None:
+        wav_path = Path(model.model_path) / "example" / "zh.mp3"
+        if not wav_path.is_file():
+            raise SystemExit(f"Audio file not found: {wav_path}")
     options = {"merge_byte_tokens": True} if args.output is not None else {}
     res = model.generate(
-        input=[wav_path],
+        input=[str(wav_path)],
         cache={},
         batch_size=1,
         hotwords=args.hotwords,

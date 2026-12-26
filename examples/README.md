@@ -49,9 +49,15 @@ path when you want to test your own file.
 ## Quickstart with `funasr.AutoModel`
 
 ```bash
-python examples/quickstart.py --hub hf --device cuda:0
-python examples/quickstart.py path/to/audio.wav --language 中文 --hotwords 开放时间
+python examples/quickstart.py --device cpu
+python examples/quickstart.py clip.wav --device cpu --language 英文
+python examples/quickstart.py clip.wav --device cpu --language 中文 --hotwords 滨海新区
 ```
+
+Your own recordings use no hotwords by default. Put the file path before
+`--hotwords` to supply names or phrases. The bundled Mandarin sample uses
+`开放时间` when you omit the file path. Pass `--hotwords` with no values to
+clear that hint. The script checks your file path before loading the model.
 
 ## Local subtitles
 
@@ -63,13 +69,12 @@ clip first. No WebSocket server, GPU or FFmpeg is needed for the sample.
 python examples/quickstart.py --device cpu --output sample.srt
 ```
 
-For a short English recording, replace `clip.wav` with your file. The empty
-`--hotwords` option removes the Mandarin example hint. Each run transcribes
-the audio once. Pick one output format and a new filename.
+For a short English recording, replace `clip.wav` with your file. Each run
+transcribes the audio once. Pick one output format and a new filename.
 
 ```bash
-python examples/quickstart.py clip.wav --device cpu --language 英文 --hotwords --output clip.vtt
-python examples/quickstart.py clip.wav --device cpu --language 英文 --hotwords --output clip.json
+python examples/quickstart.py clip.wav --device cpu --language 英文 --output clip.vtt
+python examples/quickstart.py clip.wav --device cpu --language 英文 --output clip.json
 ```
 
 - SRT and WebVTT are plain subtitle tracks. JSON has a `sentence_info` array
