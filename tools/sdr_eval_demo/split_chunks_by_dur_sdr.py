@@ -267,6 +267,7 @@ def main():
         print("[INFO] Metadata-only mode: audio paths are placeholders.")
 
     total_chunks = 0
+    slicing_failed = False
     skipped_slices = 0
     new_slices = 0
     uploaded = 0
@@ -331,6 +332,7 @@ def main():
                     ok = slice_audio_ffmpeg(audio_source, cache_path,
                                            chunk_start, chunk_end)
                     if not ok:
+                        slicing_failed = True
                         print(f"  [ERROR] chunk {ci} slicing failed; skipping", file=sys.stderr)
                         continue
                     new_slices += 1
@@ -379,6 +381,9 @@ def main():
         print(f"  OSS uploads: {uploaded}, Existing OSS objects skipped: {upload_skipped}")
     print(f"  Output file: {output_path}")
     print(f"{'=' * 60}")
+
+    if slicing_failed and total_chunks == 0:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
