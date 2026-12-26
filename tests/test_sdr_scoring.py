@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.sdr_eval_demo.score_sdr import main, score_all
+from tools.sdr_eval_demo.score_sdr import levenshtein, main, score_all, tc_levenshtein
 
 
 class TestSdrScoring(unittest.TestCase):
@@ -25,6 +25,25 @@ class TestSdrScoring(unittest.TestCase):
             metrics = score_all([chunk], collar=0, frame_rate=100)["metrics"]
             self.assertEqual(metrics["DER"], expected)
             self.assertEqual(metrics["DER_fa"], expected)
+
+    def test_alignment_keeps_the_edit_breakdown_on_ties(self):
+        # Two substitutions and delete + match + insert cost the same.
+        self.assertEqual(
+            levenshtein(list("ab"), list("ba")),
+            {"errors": 2, "length": 2, "ins": 0, "del": 0, "sub": 2, "cor": 0},
+        )
+        self.assertEqual(
+            levenshtein(list("aba"), list("bab")),
+            {"errors": 2, "length": 3, "ins": 1, "del": 1, "sub": 0, "cor": 2},
+        )
+
+    def test_alignment_with_empty_speaker_and_touching_intervals(self):
+        self.assertEqual(levenshtein([], ["a", "b"])["ins"], 2)
+        self.assertEqual(tc_levenshtein(["a"], [], [(0, 1)], [])["del"], 1)
+        self.assertEqual(
+            tc_levenshtein(["a"], ["a"], [(0, 1)], [(1, 2)]),
+            {"errors": 2, "length": 1, "ins": 1, "del": 1, "sub": 0, "cor": 0},
+        )
 
     def test_cli_uses_requested_jer_resolution(self):
         sample = {
