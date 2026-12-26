@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.sdr_eval_demo.score_sdr import levenshtein, main, score_all, tc_levenshtein
+from tools.sdr_eval_demo.score_sdr import levenshtein, main, score_all, segments_to_frames, tc_levenshtein
 
 
 class TestSdrScoring(unittest.TestCase):
@@ -44,6 +44,19 @@ class TestSdrScoring(unittest.TestCase):
             tc_levenshtein(["a"], ["a"], [(0, 1)], [(1, 2)]),
             {"errors": 2, "length": 1, "ins": 1, "del": 1, "sub": 0, "cor": 0},
         )
+
+    def test_jer_keeps_a_single_frame_on_decimal_boundaries(self):
+        for start, end, ms in ((0.57, 0.58, 10), (0.33, 0.36, 30)):
+            with self.subTest(ms=ms):
+                speech = {"speaker_id": "A", "start_time": start, "end_time": end}
+                sample = {"segments_ref": [speech], "segments_hyp": [speech]}
+                result = score_all([sample], collar=0, frame_rate=1000 / ms)
+                self.assertEqual(result["metrics"]["JER"], 0.0)
+
+    def test_frames_exclude_partial_tail_and_use_half_open_intervals(self):
+        speech = {"speaker_id": "A", "start_time": 0.001, "end_time": 0.02}
+        frames, _ = segments_to_frames([speech], duration=0.039, frame_rate=100)
+        self.assertEqual(frames[:, 0].tolist(), [0, 1, 0])
 
     def test_cli_uses_requested_jer_resolution(self):
         sample = {
