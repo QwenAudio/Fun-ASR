@@ -2,9 +2,37 @@
 
 「[简体中文](README_zh.md)」|「[English](README.md)」|「[日本語](README_ja.md)」|「한국어」|「[Tiếng Việt](README_vi.md)」
 
-> **MOSS-Transcribe-Diarize:** OpenMOSS의 서드파티 모델로 오프라인 장시간 전사, timestamp, 익명 speaker label을 한 번에 처리합니다. FunASR service, Docker, Kubernetes, vLLM, SGLang, LocalAI, FunClip 배포 경로를 사용할 수 있습니다. [MOSS 배포 ->](https://www.funasr.com/deploy/moss-transcribe-diarize.html)
+Fun-ASR는 Tongyi Lab의 음성 인식 모델 제품군입니다. 한국어를 비롯한 31개 언어에는 **MLT-Nano**를 사용하세요. **Nano**는 중국어(광둥어 포함), 영어, 일본어를 지원합니다.
 
-Fun-ASR는 통의(Tongyi) 실험실에서 개발한 엔드투엔드 음성 인식 모델 제품군입니다. 체크포인트별 지원 범위가 다릅니다. Fun-ASR-Nano-2512는 중국어·영어·일본어와 중국어 방언·지역 억양을 지원하고, Fun-ASR-MLT-Nano-2512는 31개 언어를 지원합니다. 두 체크포인트 모두 FunASR에서 추론과 서빙에 사용할 수 있습니다.
+[데모 열기](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano)에서 **Korean · Fun-ASR-MLT-Nano** 예제를 선택하고 **Transcribe**를 누르세요. 파일을 올리지 않아도 한국어 인식 결과를 확인할 수 있습니다.
+
+<details>
+<summary>저장소를 복제하지 않고 CPU로 한국어 음성 받아쓰기</summary>
+
+최신 FunASR와 서로 호환되는 PyTorch 및 torchaudio를 사용하세요. 처음 실행할 때 약 2 GB의 모델을 내려받습니다. 녹음은 내 컴퓨터에서 처리합니다.
+
+```bash
+python -m pip install torch torchaudio funasr
+```
+
+```python
+from funasr import AutoModel
+
+model = AutoModel(
+    model="FunAudioLLM/Fun-ASR-MLT-Nano-2512", hub="hf", device="cpu",
+    trust_remote_code=False, disable_update=True,
+)
+clip = f"{model.model_path}/example/ko.mp3"
+result = model.generate(
+    input=clip, language="韩文",
+    llm_kwargs={"do_sample": False},
+)
+print(result[0]["text"])
+```
+
+내 한국어 녹음 파일을 사용하려면 `clip` 값을 `"녹음.wav"` 로 바꾸세요. `language` 인수를 생략하면 모델이 지원하는 언어 중에서 자동으로 감지합니다. 이 모델은 토큰별 타임스탬프를 제공하지 않습니다.
+
+</details>
 
 <div align="center">
 <img src="images/funasr-v2.png">
@@ -22,7 +50,6 @@ Fun-ASR는 통의(Tongyi) 실험실에서 개발한 엔드투엔드 음성 인�
 
 모델 저장소: **Fun-ASR-Nano**([ModelScope](https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-2512), [HF / Transformers](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512-hf) · [HF / FunASR](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512), [GGUF](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF)) · **Fun-ASR-MLT-Nano**([ModelScope](https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-MLT-Nano-2512), [Hugging Face](https://huggingface.co/FunAudioLLM/Fun-ASR-MLT-Nano-2512))
 
-[Hugging Face 데모(31개 언어)](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano)에서 **Korean · Fun-ASR-MLT-Nano** 예제를 선택하고 **Transcribe** 버튼을 누르세요. 한국어 녹음을 직접 올릴 때는 `Model`에서 `Fun-ASR-MLT-Nano`를, `Language`에서 `Korean (ko)`를 선택하세요.
 
 [ModelScope 데모](https://modelscope.cn/studios/FunAudioLLM/Fun-ASR-Nano)의 기본 모델 `Fun-ASR-Nano`는 중국어(광둥어 포함), 영어, 일본어를 지원합니다. SenseVoiceSmall도 선택할 수 있습니다.
 
@@ -32,12 +59,30 @@ Fun-ASR는 통의(Tongyi) 실험실에서 개발한 엔드투엔드 음성 인�
 
 </div>
 
+> **MOSS-Transcribe-Diarize:** OpenMOSS의 서드파티 모델로 오프라인 장시간 전사, timestamp, 익명 speaker label을 한 번에 처리합니다. FunASR service, Docker, Kubernetes, vLLM, SGLang, LocalAI, FunClip 배포 경로를 사용할 수 있습니다. [MOSS 배포 ->](https://www.funasr.com/deploy/moss-transcribe-diarize.html)
+
 | 모델 | 지원 작업 | 학습 데이터 | 파라미터 |
 | :---: | :---: | :---: | :---: |
 | Fun-ASR-Nano <br> ([⭐](https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-2512) [HF / Transformers](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512-hf) · [HF / FunASR](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512)) | 중국어·영어·일본어 음성 인식. 중국어 7개 방언 + 26개 지역 억양 지원. 영어·일본어도 다양한 억양 대응. 가사 인식·랩 음성 인식 탑재. | 수천만 시간 | 8억 |
 | Fun-ASR-MLT-Nano <br> ([⭐](https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-MLT-Nano-2512) [🤗](https://huggingface.co/FunAudioLLM/Fun-ASR-MLT-Nano-2512)) | 중국어, 영어, 광둥어, 일본어, 한국어, 베트남어, 인도네시아어, 태국어, 말레이어, 필리핀어, 아랍어, 힌디어 등을 포함한 31개 언어 음성 인식. | 수십만 시간 | 8억 |
 
 CPU/엣지 환경에서는 Fun-ASR-Nano를 llama.cpp / GGUF 런타임으로 단일 바이너리 실행할 수 있습니다(Python/GPU 불필요, FSMN-VAD 내장). 이 GGUF 경로는 Nano의 중국어·영어·일본어 및 중국어 방언 범위에 해당하며, 한국어 인식은 위의 MLT-Nano/FunASR GPU 경로를 사용하세요. [funasr.com/llama-cpp](https://www.funasr.com/llama-cpp.html) · [Nano GGUF](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF) · [FSMN-VAD GGUF](https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF)
+
+<a id="windows-subtitles"></a>
+<details>
+<summary>Windows x64 · CPU로 내 MP3 파일에서 SRT 자막 만들기</summary>
+
+1. [FunASR v0.2.6 CPU 패키지](https://github.com/modelscope/FunASR/releases/download/runtime-llamacpp-v0.2.6/funasr-llamacpp-windows-x64.zip)를 빈 폴더에 압축 해제합니다. 패키지에 포함된 `llama-funasr-cli.exe`는 `--srt`를 지원합니다. 이 저장소의 소스로 빌드한 같은 이름의 프로그램은 이 옵션을 지원하지 않습니다.
+2. [인코더](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-GGUF/resolve/51dcf4922439c10e0c2e59bc99be8a343d2fe71f/funasr-encoder-f16.gguf), [Q4 디코더](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-GGUF/resolve/51dcf4922439c10e0c2e59bc99be8a343d2fe71f/qwen3-0.6b-q4km.gguf), [음성 구간 검출 모델](https://modelscope.cn/models/FunAudioLLM/fsmn-vad-GGUF/resolve/f04fc3013641c8d59c156e2cbf171c1ad596f74d/fsmn-vad.gguf)(총 약 955 MB)을 실행 파일과 같은 폴더에 저장합니다. 중국어, 영어 또는 일본어 MP3 파일도 `my recording.mp3`라는 이름으로 이 폴더에 복사합니다.
+3. 이 폴더에서 명령 프롬프트(`cmd.exe`)를 열고 아래 명령을 실행합니다. `meeting.srt`가 이미 있으면 변환을 건너뜁니다.
+
+```bat
+if not exist "meeting.srt" (
+  .\llama-funasr-cli.exe --enc funasr-encoder-f16.gguf -m qwen3-0.6b-q4km.gguf --vad fsmn-vad.gguf -a "my recording.mp3" --srt > "meeting.srt"
+)
+```
+
+</details>
 
 # Transformers 네이티브 빠른 시작
 
