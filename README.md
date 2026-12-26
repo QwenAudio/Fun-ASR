@@ -2,7 +2,39 @@
 
 「[简体中文](README_zh.md)」|「English」|「[日本語](README_ja.md)」|「[한국어](README_ko.md)」|「[Tiếng Việt](README_vi.md)」
 
-Fun-ASR is a family of end-to-end speech recognition models from Tongyi Lab. Checkpoint capabilities are distinct: Fun-ASR-Nano-2512 is trained on tens of millions of hours of speech and supports Chinese, English, Japanese, and Chinese dialects and accents; Fun-ASR-MLT-Nano-2512 is an 800M multilingual checkpoint trained on hundreds of thousands of hours and supports 31 languages. Both checkpoints integrate with FunASR for inference and serving.
+Fun-ASR is a family of speech recognition models from Tongyi Lab. Use **Nano** for Chinese (including Cantonese), English or Japanese. Choose **MLT-Nano** for 31 languages, including Korean, Arabic and Vietnamese.
+
+[Try a public recording](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano). Select **English · Fun-ASR-Nano** and click **Transcribe**. Look for “fifty pieces of gold” at the end. For Korean, try **Korean · Fun-ASR-MLT-Nano**.
+
+<details>
+<summary>Transcribe a short clip locally on CPU · no repository checkout</summary>
+
+Use the current FunASR package and matching PyTorch and torchaudio builds. The first run downloads about 2 GB. Audio stays on your computer.
+
+```bash
+python -m pip install torch torchaudio funasr
+```
+
+```python
+from funasr import AutoModel
+
+model = AutoModel(
+    model="FunAudioLLM/Fun-ASR-Nano-2512", hub="hf", device="cpu",
+    trust_remote_code=False, disable_update=True,
+)
+clip = f"{model.model_path}/example/en.mp3"
+result = model.generate(
+    input=clip, language="英文",
+    llm_kwargs={"do_sample": False},
+)
+print(result[0]["text"])
+```
+
+For your own recording, replace the `clip` value with `"my recording.wav"`. Omit `language` for automatic detection within this checkpoint. Use `hub="ms"` to download from ModelScope.
+
+</details>
+
+[Windows MP3 to SRT without Python](#windows-subtitles) · [Python subtitle export](examples/README.md#local-subtitles)
 
 <div align="center">
 <img src="images/funasr-v2.png">
@@ -20,7 +52,6 @@ Fun-ASR is a family of end-to-end speech recognition models from Tongyi Lab. Che
 
 Model repositories: **Fun-ASR-Nano** ([ModelScope](https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-2512), [HF / Transformers](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512-hf) · [HF / FunASR](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512)) · **Fun-ASR-MLT-Nano** ([ModelScope](https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-MLT-Nano-2512), [Hugging Face](https://huggingface.co/FunAudioLLM/Fun-ASR-MLT-Nano-2512))
 
-[Hugging Face demo (31 languages)](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano) — Select the **Korean · Fun-ASR-MLT-Nano** sample and click **Transcribe**. For uploads, select **Fun-ASR-MLT-Nano** and the matching language.
 
 [ModelScope demo](https://modelscope.cn/studios/FunAudioLLM/Fun-ASR-Nano) — The default **Fun-ASR-Nano** supports Chinese (including Cantonese), English and Japanese. SenseVoiceSmall is also available.
 
@@ -90,6 +121,8 @@ new_tokens = generated[:, inputs.input_ids.shape[1]:]
 print(processor.batch_decode(new_tokens, skip_special_tokens=True)[0])
 ```
 
+<a name="core-features"></a>
+
 # Core Features 🎯
 
 **Fun-ASR** focuses on high-precision speech recognition, checkpoint-specific multilingual support, and industry customization capabilities.
@@ -100,6 +133,8 @@ print(processor.batch_decode(new_tokens, skip_special_tokens=True)[0])
   - Covers **26 regional accents**: including Henan, Shaanxi, Hubei, Sichuan, Chongqing, Yunnan, Guizhou, Guangdong, Guangxi and more than 20 other regions
 - **Checkpoint-specific language coverage:** Fun-ASR-Nano supports Chinese, English, Japanese, and Chinese dialects and accents. Fun-ASR-MLT-Nano supports **31 languages**, with emphasis on East and Southeast Asian languages.
 - **Music Background Lyric Recognition:** Enhanced speech recognition performance under music background interference, supporting accurate recognition of lyric content in songs.
+
+<a name="environment-setup"></a>
 
 # Environment Setup 🐍
 
@@ -169,6 +204,22 @@ After setup, rerun offline from the directory containing `nano-cpu`. Replace `sa
 ```
 
 [Other platforms](https://www.funasr.com/llama-cpp.html) · [Long recordings](runtime/llama.cpp/README.md#long-recordings-and-alternate-weights) · [FSMN-VAD weights](https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF) · [Build and benchmarks](runtime/llama.cpp/)
+
+<a id="windows-subtitles"></a>
+<details>
+<summary>Windows x64 · Turn your MP3 into SRT subtitles on CPU</summary>
+
+1. Extract the [FunASR v0.2.6 CPU package](https://github.com/modelscope/FunASR/releases/download/runtime-llamacpp-v0.2.6/funasr-llamacpp-windows-x64.zip) into an empty folder. Its `llama-funasr-cli.exe` supports `--srt`. The CLI built from this repository does not.
+2. Save the [encoder](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-GGUF/resolve/51dcf4922439c10e0c2e59bc99be8a343d2fe71f/funasr-encoder-f16.gguf), [Q4 decoder](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-GGUF/resolve/51dcf4922439c10e0c2e59bc99be8a343d2fe71f/qwen3-0.6b-q4km.gguf) and [voice activity detector](https://modelscope.cn/models/FunAudioLLM/fsmn-vad-GGUF/resolve/f04fc3013641c8d59c156e2cbf171c1ad596f74d/fsmn-vad.gguf) (955 MB total) next to the executable. Copy your MP3 there as `my recording.mp3`.
+3. Open Command Prompt (`cmd.exe`) in that folder and run the command below. It skips transcription if `meeting.srt` already exists.
+
+```bat
+if not exist "meeting.srt" (
+  .\llama-funasr-cli.exe --enc funasr-encoder-f16.gguf -m qwen3-0.6b-q4km.gguf --vad fsmn-vad.gguf -a "my recording.mp3" --srt > "meeting.srt"
+)
+```
+
+</details>
 
 ### Using funasr for inference
 
@@ -413,6 +464,8 @@ pip install "funasr>=1.3.26" "vllm>=0.12.0"
 # Finetune
 
 Please refer to [docs/finetune.md](docs/finetune.md)
+
+<a name="performance-evaluation"></a>
 
 # Performance 📝
 

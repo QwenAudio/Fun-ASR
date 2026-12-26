@@ -1,8 +1,42 @@
 # Fun-ASR
 
-「简体中文」|「[English](README.md)」|「[Tiếng Việt](README_vi.md)」
+「简体中文」|「[English](README.md)」|「[日本語](README_ja.md)」|「[한국어](README_ko.md)」|「[Tiếng Việt](README_vi.md)」
 
-Fun-ASR 是通义实验室推出的端到端语音识别模型家族，不同 checkpoint 的能力范围不同：Fun-ASR-Nano-2512 基于数千万小时语音训练，支持中文、英文、日文及中文方言和地域口音；Fun-ASR-MLT-Nano-2512 是基于数十万小时多语种语音训练的 8 亿参数 checkpoint，支持 31 种语言。两者均可通过 FunASR 完成推理与服务部署。
+Fun-ASR 是通义实验室的语音识别模型系列。转写中文（含粤语等方言）、英文和日文可选 **Nano**。**MLT-Nano** 支持韩语、越南语、阿拉伯语等 31 种语言。
+
+[在线试一段录音](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano)。选择 **Chinese · Fun-ASR-Nano** 后点击 **Transcribe**，无需上传个人录音。想试多语言版，可选 **Korean · Fun-ASR-MLT-Nano**。
+
+<details>
+<summary>在本机用 CPU 转写短录音，无需克隆仓库</summary>
+
+请使用当前版 FunASR 和相互匹配的 PyTorch、torchaudio。首次运行下载约 2 GB 的模型，录音在本机处理。
+
+```bash
+python -m pip install torch torchaudio funasr
+```
+
+```python
+from funasr import AutoModel
+
+model = AutoModel(
+    model="FunAudioLLM/Fun-ASR-Nano-2512", hub="ms", device="cpu",
+    trust_remote_code=False, disable_update=True,
+)
+sample = f"{model.model_path}/example/zh.mp3"
+clip = sample
+result = model.generate(
+    input=clip, language="中文",
+    hotwords=["开放时间"] if clip == sample else [],
+    llm_kwargs={"do_sample": False},
+)
+print(result[0]["text"])
+```
+
+把 `clip = sample` 改成 `clip = "我的录音.wav"` 即可转写自己的中文录音，示例热词会自动停用。删除 `language` 参数可在模型支持的语言范围内自动识别。使用 `hub="hf"` 可从 Hugging Face 下载。
+
+</details>
+
+[Windows 本机把 MP3 转成 SRT，无需 Python](#windows-subtitles) · [用 Python 导出字幕](examples/README.md#local-subtitles)
 
 <div align="center">
 <img src="images/funasr-v2.png">
@@ -20,7 +54,6 @@ Fun-ASR 是通义实验室推出的端到端语音识别模型家族，不同 ch
 
 模型仓库：**Fun-ASR-Nano**（[ModelScope](https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-2512)、[HF / Transformers](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512-hf) · [HF / FunASR](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512)） · **Fun-ASR-MLT-Nano**（[ModelScope](https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-MLT-Nano-2512)、[Hugging Face](https://huggingface.co/FunAudioLLM/Fun-ASR-MLT-Nano-2512)）
 
-在 [Hugging Face 演示](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano) 中选择 **Chinese · Fun-ASR-Nano** 示例，点击 **Transcribe**。上传自己的录音时，可选择 **Fun-ASR-MLT-Nano** 和对应语言，支持韩语、越南语等 31 种语言。
 
 [魔搭创空间](https://modelscope.cn/studios/FunAudioLLM/Fun-ASR-Nano) 默认使用 **Fun-ASR-Nano**，支持中文（含粤语）、英语和日语。还可选用 SenseVoiceSmall。
 
@@ -124,6 +157,8 @@ new_tokens = generated[:, inputs.input_ids.shape[1]:]
 print(processor.batch_decode(new_tokens, skip_special_tokens=True)[0])
 ```
 
+<a name="核心特性"></a>
+
 # 核心特性 🎯
 
 **Fun-ASR** 专注于高精度语音识别、checkpoint 级多语言支持和行业定制化能力。
@@ -134,6 +169,8 @@ print(processor.batch_decode(new_tokens, skip_special_tokens=True)[0])
   - 覆盖 **26 个地区口音**：包括河南、陕西、湖北、四川、重庆、云南、贵州、广东、广西等 20 多个地区
 - **按 checkpoint 区分语言范围：** Fun-ASR-Nano 支持中文、英文、日文及中文方言和地域口音；Fun-ASR-MLT-Nano 支持 **31 种语言**，重点覆盖东亚与东南亚语种。
 - **音乐背景歌词识别：** 强化在音乐背景干扰下的语音识别性能，支持对歌曲中歌词内容的精准识别。
+
+<a name="环境安装"></a>
 
 # 环境安装 🐍
 
@@ -203,6 +240,22 @@ for item in result[0]["timestamps"]:
 ```
 
 [其他平台](https://www.funasr.com/llama-cpp.html) · [长录音分段](runtime/llama.cpp/README.md#long-recordings-and-alternate-weights) · [FSMN-VAD 权重](https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF) · [编译与性能测试](runtime/llama.cpp/)
+
+<a id="windows-subtitles"></a>
+<details>
+<summary>Windows x64 · 用 CPU 把自己的 MP3 转成 SRT 字幕</summary>
+
+1. 将 [FunASR v0.2.6 CPU 预编译包](https://github.com/modelscope/FunASR/releases/download/runtime-llamacpp-v0.2.6/funasr-llamacpp-windows-x64.zip)解压到空文件夹。包内的 `llama-funasr-cli.exe` 支持 `--srt`，从本仓库源码编译的同名程序不支持该参数。
+2. 将[编码器](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-GGUF/resolve/51dcf4922439c10e0c2e59bc99be8a343d2fe71f/funasr-encoder-f16.gguf)、[Q4 解码器](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-GGUF/resolve/51dcf4922439c10e0c2e59bc99be8a343d2fe71f/qwen3-0.6b-q4km.gguf)和[语音端点检测模型](https://modelscope.cn/models/FunAudioLLM/fsmn-vad-GGUF/resolve/f04fc3013641c8d59c156e2cbf171c1ad596f74d/fsmn-vad.gguf)（共约 955 MB）保存到程序所在目录。将自己的 MP3 复制到同一目录，命名为 `my recording.mp3`。
+3. 在该目录打开命令提示符（`cmd.exe`），运行下面的命令。如果已有 `meeting.srt`，命令会跳过转写。
+
+```bat
+if not exist "meeting.srt" (
+  .\llama-funasr-cli.exe --enc funasr-encoder-f16.gguf -m qwen3-0.6b-q4km.gguf --vad fsmn-vad.gguf -a "my recording.mp3" --srt > "meeting.srt"
+)
+```
+
+</details>
 
 ### 使用 funasr 推理
 
@@ -287,6 +340,8 @@ if __name__ == "__main__":
 # 微调
 
 详情请参考 [docs/finetune_zh.md](docs/finetune_zh.md)
+
+<a name="性能评测"></a>
 
 # 性能评测 📝
 

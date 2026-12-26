@@ -2,7 +2,37 @@
 
 「[简体中文](README_zh.md)」|「[English](README.md)」|「[日本語](README_ja.md)」|「[한국어](README_ko.md)」|「Tiếng Việt」
 
-Fun-ASR là họ mô hình nhận dạng giọng nói đầu-cuối (end-to-end) do Tongyi Lab phát triển. Mỗi checkpoint có phạm vi khả năng riêng: Fun-ASR-Nano-2512 được huấn luyện trên hàng chục triệu giờ dữ liệu giọng nói và hỗ trợ tiếng Trung, tiếng Anh, tiếng Nhật cùng các phương ngữ và giọng địa phương của tiếng Trung; Fun-ASR-MLT-Nano-2512 là checkpoint đa ngôn ngữ 800M tham số, được huấn luyện trên hàng trăm nghìn giờ dữ liệu và hỗ trợ 31 ngôn ngữ. Cả hai checkpoint đều tích hợp với FunASR để suy luận (inference) và triển khai dịch vụ.
+Fun-ASR là bộ mô hình nhận dạng giọng nói của Tongyi Lab. Chọn **MLT-Nano** cho tiếng Việt và 30 ngôn ngữ khác. **Nano** hỗ trợ tiếng Trung (gồm tiếng Quảng Đông), tiếng Anh và tiếng Nhật.
+
+[Dùng thử trực tuyến](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano). Chọn **Korean · Fun-ASR-MLT-Nano** rồi nhấn **Transcribe** để thử với mẫu có sẵn. Với bản ghi tiếng Việt, chọn **Fun-ASR-MLT-Nano** và **Vietnamese (vi)**.
+
+<details>
+<summary>Chạy MLT-Nano trên CPU mà không cần sao chép kho mã</summary>
+
+Dùng FunASR hiện hành và các bản PyTorch, torchaudio tương thích. Lần chạy đầu tải khoảng 2 GB. Âm thanh được xử lý trên máy của bạn. Ví dụ dùng bản ghi tiếng Hàn có sẵn.
+
+```bash
+python -m pip install torch torchaudio funasr
+```
+
+```python
+from funasr import AutoModel
+
+model = AutoModel(
+    model="FunAudioLLM/Fun-ASR-MLT-Nano-2512", hub="hf", device="cpu",
+    trust_remote_code=False, disable_update=True,
+)
+clip = f"{model.model_path}/example/ko.mp3"
+result = model.generate(
+    input=clip, language="韩文",
+    llm_kwargs={"do_sample": False},
+)
+print(result[0]["text"])
+```
+
+Để chép lời tiếng Việt, thay giá trị `clip` bằng `"ghi am.wav"` và đổi thành `language="越南语"`. Có thể bỏ tham số `language` để tự nhận diện ngôn ngữ. MLT-Nano không trả về mốc thời gian cho từng token.
+
+</details>
 
 <div align="center">
 <img src="images/funasr-v2.png">
@@ -20,7 +50,6 @@ Fun-ASR là họ mô hình nhận dạng giọng nói đầu-cuối (end-to-end)
 
 Kho mô hình: **Fun-ASR-Nano** ([ModelScope](https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-2512), [HF / Transformers](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512-hf) · [HF / FunASR](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512)) · **Fun-ASR-MLT-Nano** ([ModelScope](https://www.modelscope.cn/models/FunAudioLLM/Fun-ASR-MLT-Nano-2512), [Hugging Face](https://huggingface.co/FunAudioLLM/Fun-ASR-MLT-Nano-2512))
 
-[Dùng thử trên Hugging Face (31 ngôn ngữ)](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano). Tải tệp âm thanh tiếng Việt lên, chọn **Fun-ASR-MLT-Nano** trong mục **Model** và **Vietnamese (vi)** trong mục **Language**, rồi nhấn **Transcribe**.
 
 [Dùng thử trên ModelScope](https://modelscope.cn/studios/FunAudioLLM/Fun-ASR-Nano). Mô hình mặc định **Fun-ASR-Nano** hỗ trợ tiếng Trung (bao gồm tiếng Quảng Đông), tiếng Anh và tiếng Nhật. Bạn cũng có thể chọn SenseVoiceSmall.
 
@@ -169,7 +198,23 @@ llama-funasr-cli --enc ./gguf/funasr-encoder-f16.gguf -m ./gguf/qwen3-0.6b-q8_0.
 hf download FunAudioLLM/fsmn-vad-GGUF --include "*.gguf" --local-dir ./gguf
 ```
 
-**File thực thi dựng sẵn:** [Releases](https://github.com/QwenAudio/Fun-ASR/releases) · **Tải về & bắt đầu nhanh:** [funasr.com/llama-cpp](https://www.funasr.com/llama-cpp.html) · **GGUF:** [Nano encoder/LLM](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF) · [FSMN-VAD](https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF) · **Tài liệu & benchmark:** [runtime/llama.cpp/](./runtime/llama.cpp/)
+**File thực thi dựng sẵn:** [Releases](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6) · **Tải về & bắt đầu nhanh:** [funasr.com/llama-cpp](https://www.funasr.com/llama-cpp.html) · **GGUF:** [Nano encoder/LLM](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF) · [FSMN-VAD](https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF) · **Tài liệu & benchmark:** [runtime/llama.cpp/](./runtime/llama.cpp/)
+
+<a id="windows-subtitles"></a>
+<details>
+<summary>Windows x64 · Tạo phụ đề SRT từ tệp MP3 bằng CPU</summary>
+
+1. Giải nén [gói CPU của FunASR v0.2.6](https://github.com/modelscope/FunASR/releases/download/runtime-llamacpp-v0.2.6/funasr-llamacpp-windows-x64.zip) vào một thư mục trống. Tệp `llama-funasr-cli.exe` trong gói hỗ trợ `--srt`. Chương trình cùng tên biên dịch từ mã nguồn của kho này chưa hỗ trợ tùy chọn đó.
+2. Lưu [bộ mã hóa](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-GGUF/resolve/51dcf4922439c10e0c2e59bc99be8a343d2fe71f/funasr-encoder-f16.gguf), [bộ giải mã Q4](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-GGUF/resolve/51dcf4922439c10e0c2e59bc99be8a343d2fe71f/qwen3-0.6b-q4km.gguf) và [mô hình phát hiện giọng nói](https://modelscope.cn/models/FunAudioLLM/fsmn-vad-GGUF/resolve/f04fc3013641c8d59c156e2cbf171c1ad596f74d/fsmn-vad.gguf) (tổng cộng khoảng 955 MB) vào thư mục chứa tệp thực thi. Sao chép bản ghi MP3 tiếng Trung, tiếng Anh hoặc tiếng Nhật vào đó với tên `my recording.mp3`.
+3. Mở Command Prompt (`cmd.exe`) trong thư mục này và chạy lệnh dưới đây. Nếu đã có tệp `meeting.srt`, lệnh sẽ bỏ qua bước tạo phụ đề.
+
+```bat
+if not exist "meeting.srt" (
+  .\llama-funasr-cli.exe --enc funasr-encoder-f16.gguf -m qwen3-0.6b-q4km.gguf --vad fsmn-vad.gguf -a "my recording.mp3" --srt > "meeting.srt"
+)
+```
+
+</details>
 
 ### Suy luận bằng funasr
 
