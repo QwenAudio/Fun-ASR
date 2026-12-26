@@ -728,20 +728,27 @@ def convert_v2_payload(payload: dict[str, Any]) -> dict[str, Any]:
     return converted
 
 
+def _nonnegative_float(value: str) -> float:
+    number = float(value)
+    if not np.isfinite(number) or number < 0:
+        raise argparse.ArgumentTypeError("expected a finite nonnegative number")
+    return number
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="SDR scoring: DER/JER and WER/cpWER/tcpWER")
     parser.add_argument("--input", required=True,
                         help="Inference JSONL containing model_infer_result")
-    parser.add_argument("--collar", type=float, nargs="+", default=[0.0],
+    parser.add_argument("--collar", type=_nonnegative_float, nargs="+", default=[0.0],
                         help="DER collars in seconds (default: 0.0)")
-    parser.add_argument("--tcp-collar", type=float, default=5.0,
+    parser.add_argument("--tcp-collar", type=_nonnegative_float, default=5.0,
                         help="tcpWER time collar in seconds (default: 5.0)")
     parser.add_argument("--tokenize", choices=["mixed", "char"], default="mixed",
                         help="Tokenization: mixed=CJK characters and other words; char=characters")
-    parser.add_argument("--hallu-ratio", type=float, default=2.0,
+    parser.add_argument("--hallu-ratio", type=_nonnegative_float, default=2.0,
                         help="Upper hypothesis/reference token ratio (default: 2.0)")
-    parser.add_argument("--trunc-ratio", type=float, default=0.5,
+    parser.add_argument("--trunc-ratio", type=_nonnegative_float, default=0.5,
                         help="Lower hypothesis/reference token ratio (default: 0.5)")
     parser.add_argument("--resolution", type=float, default=10.0,
                         help="JER frame resolution in milliseconds (default: 10)")
@@ -749,6 +756,8 @@ def main():
                         help="Model path for output metadata")
 
     args = parser.parse_args()
+    if args.trunc_ratio > args.hallu_ratio:
+        parser.error("--trunc-ratio must not exceed --hallu-ratio")
     if not np.isfinite(args.resolution) or args.resolution <= 0:
         parser.error("--resolution must be a finite positive number of milliseconds")
     # Keep fractional frame rates, e.g. 30 ms corresponds to 33 1/3 Hz.

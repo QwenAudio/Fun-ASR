@@ -88,6 +88,27 @@ class TestSdrScoring(unittest.TestCase):
                     self.assertEqual(error.exception.code, 2)
                     self.assertEqual(list(Path(folder).iterdir()), [source])
 
+    def test_invalid_scoring_bounds_do_not_write_results(self):
+        cases = (
+            ["--collar", "0", "nan"],
+            ["--collar", "-0.25"],
+            ["--tcp-collar", "inf"],
+            ["--tcp-collar", "-1"],
+            ["--hallu-ratio", "inf"],
+            ["--trunc-ratio", "nan"],
+            ["--trunc-ratio", "-0.5"],
+            ["--trunc-ratio", "2", "--hallu-ratio", "1"],
+        )
+        for flags in cases:
+            with self.subTest(flags=flags), tempfile.TemporaryDirectory() as folder:
+                source = Path(folder) / "pred.jsonl"
+                source.write_text("{}\n", encoding="utf-8")
+                argv = ["score_sdr.py", "--input", str(source), *flags]
+                with patch.object(sys, "argv", argv), self.assertRaises(SystemExit) as error:
+                    main()
+                self.assertEqual(error.exception.code, 2)
+                self.assertEqual(list(Path(folder).iterdir()), [source])
+
     def test_der_matches_speakers_only_on_scored_time(self):
         sample = {
             "segments_ref": [{"speaker_id": "A", "start_time": 0, "end_time": 1}],
