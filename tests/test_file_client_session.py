@@ -443,6 +443,21 @@ def test_media_stereo_selection_and_leading_silence(tmp_path, channel, enabled):
 
 
 @with_ffmpeg
+def test_media_prepare_keeps_full_vbr_mp3(tmp_path):
+    recording = tmp_path / "recording.mp3"
+    out = tmp_path / "speech.wav"
+    # A pipe prevents the encoder from writing the final duration into a Xing header.
+    recording.write_bytes(ffmpeg(
+        "-f", "lavfi", "-i", "anoisesrc=r=16000:d=2:seed=1,apad=pad_dur=4",
+        "-q:a", "4", "-f", "mp3", "-"))
+    expected = ffmpeg("-i", recording, "-f", "s16le", "-")
+    run_media("prepare", recording, out)
+    with wave.open(str(out)) as w:
+        assert w.getnframes() == len(expected) // 2
+        assert w.readframes(w.getnframes()) == expected
+
+
+@with_ffmpeg
 def test_media_track_selection_and_no_network_on_failure(tmp_path):
     recording = tmp_path / "memo.m4a"
     ffmpeg(*audio_input(tmp_path, "quiet", 1, (0,), 44100),
