@@ -154,6 +154,50 @@ class RunnableExamplesSmokeTest(unittest.TestCase):
             self.assertLess(text.index("git clone --depth 1"), text.index(f"cd {script_dir}"))
 
 
+class QuickstartInputTests(unittest.TestCase):
+    script = str(ROOT / "examples/quickstart.py")
+
+    def test_hotwords_default_only_to_the_bundled_clip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            sample = Path(folder) / "example/zh.mp3"
+            sample.parent.mkdir()
+            sample.touch()
+            clip = ROOT / "runtime/llama.cpp/tests/sample.wav"
+            factory = Mock()
+            factory.return_value.model_path = folder
+            factory.return_value.generate.return_value = [{"text": "ok"}]
+            for args, audio, hotwords in (
+                ([], sample, ["开放时间"]),
+                (["--hotwords"], sample, []),
+                ([str(clip)], clip, []),
+                ([str(clip), "--hotwords", "上海", "滨海新区"], clip, ["上海", "滨海新区"]),
+            ):
+                with (
+                    self.subTest(args=args),
+                    patch.dict("sys.modules", {"funasr": Mock(AutoModel=factory)}),
+                    patch("sys.argv", [self.script, "--device", "cpu", *args]),
+                    contextlib.redirect_stdout(io.StringIO()),
+                ):
+                    runpy.run_path(self.script, run_name="__main__")
+                    options = factory.return_value.generate.call_args.kwargs
+                    self.assertEqual(options["input"], [str(audio)])
+                    self.assertEqual(options["hotwords"], hotwords)
+
+    def test_missing_audio_fails_before_loading_funasr(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for path in (Path(folder) / "missing.wav", Path(folder)):
+                with (
+                    self.subTest(path=path),
+                    patch.dict("sys.modules", {"funasr": None}),
+                    patch("sys.argv", [self.script, str(path)]),
+                    contextlib.redirect_stderr(io.StringIO()) as stderr,
+                ):
+                    with self.assertRaises(SystemExit) as caught:
+                        runpy.run_path(self.script, run_name="__main__")
+                    self.assertEqual(caught.exception.code, 2)
+                    self.assertIn(f"Audio file not found: {path}", stderr.getvalue())
+
+
 class NativeCaptionTests(unittest.TestCase):
     def setUp(self):
         self.script = str(ROOT / "examples/quickstart.py")
@@ -197,6 +241,7 @@ class NativeCaptionTests(unittest.TestCase):
                 path = Path(folder) / ("clip." + ext)
                 options = self.run_example(path, result)
                 self.assertIs(options["merge_byte_tokens"], True)
+                self.assertEqual(options["hotwords"], [])
                 text = path.read_text(encoding="utf-8")
                 if ext == "srt":
                     self.assertIn("1\n00:00:00,120 --> 00:00:00,540\n郗明。", text)
