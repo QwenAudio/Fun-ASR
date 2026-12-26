@@ -83,6 +83,13 @@ def _scoreable_duration(seg_start: float, seg_end: float,
     return scoreable
 
 
+def _der_percent(error: float, scored: float) -> float:
+    if scored == 0:
+        # With no reference speech, distinguish silence from a false alarm.
+        return 100.0 if error > 0 else 0.0
+    return round(error / scored * 100, 2)
+
+
 def compute_der_microseg(ref_segs: list[dict], sys_segs: list[dict],
                          duration: float, collar: float = 0.0) -> dict:
     events = []
@@ -174,14 +181,11 @@ def compute_der_microseg(ref_segs: list[dict], sys_segs: list[dict],
         elif etype == "SYS_END":
             sys_active[spk] = sys_active.get(spk, 0) - 1
 
-    if scored == 0:
-        return {"der": 0.0, "miss": 0.0, "fa": 0.0, "spk_err": 0.0,
-                "scored_s": 0.0, "miss_s": 0.0, "fa_s": 0.0, "spk_err_s": 0.0}
     return {
-        "der": round((miss + fa + spk_err) / scored * 100, 2),
-        "miss": round(miss / scored * 100, 2),
-        "fa": round(fa / scored * 100, 2),
-        "spk_err": round(spk_err / scored * 100, 2),
+        "der": _der_percent(miss + fa + spk_err, scored),
+        "miss": _der_percent(miss, scored),
+        "fa": _der_percent(fa, scored),
+        "spk_err": _der_percent(spk_err, scored),
         "scored_s": scored, "miss_s": miss, "fa_s": fa, "spk_err_s": spk_err,
     }
 
@@ -608,21 +612,16 @@ def score_all(samples: list[dict], collar: float, frame_rate: float) -> dict:
     if n == 0:
         return {"metrics": {}, "eval_details": []}
 
-    global_der = ((total_miss + total_fa + total_spk_err) / total_scored * 100
-                  if total_scored > 0 else 0.0)
-    global_miss = total_miss / total_scored * 100 if total_scored > 0 else 0.0
-    global_fa = total_fa / total_scored * 100 if total_scored > 0 else 0.0
-    global_spk_err = total_spk_err / total_scored * 100 if total_scored > 0 else 0.0
     global_jer = float(np.mean(all_spk_jers)) if all_spk_jers else 0.0
 
     count_correct = sum(1 for d in details if d["n_ref_spk"] == d["n_hyp_spk"])
     count_mae = sum(abs(d["n_ref_spk"] - d["n_hyp_spk"]) for d in details) / n
 
     metrics = {
-        "DER": round(global_der, 2),
-        "DER_miss": round(global_miss, 2),
-        "DER_fa": round(global_fa, 2),
-        "DER_spk_err": round(global_spk_err, 2),
+        "DER": _der_percent(total_miss + total_fa + total_spk_err, total_scored),
+        "DER_miss": _der_percent(total_miss, total_scored),
+        "DER_fa": _der_percent(total_fa, total_scored),
+        "DER_spk_err": _der_percent(total_spk_err, total_scored),
         "DER_sample_avg": round(float(np.mean(ders)), 2),
         "DER_sample_median": round(float(np.median(ders)), 2),
         "JER": round(global_jer, 2),

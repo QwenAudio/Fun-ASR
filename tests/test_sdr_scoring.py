@@ -9,6 +9,23 @@ from tools.sdr_eval_demo.score_sdr import main, score_all
 
 
 class TestSdrScoring(unittest.TestCase):
+    def test_der_keeps_false_alarm_time_from_silent_chunks(self):
+        speech = {"speaker_id": "A", "start_time": 0, "end_time": 2}
+        noise = {"speaker_id": "X", "start_time": 0, "end_time": 0.5}
+        matched = {"segments_ref": [speech], "segments_hyp": [speech]}
+        false_alarm = {"segments_ref": [], "segments_hyp": [noise]}
+        silent = {"segments_ref": [], "segments_hyp": []}
+
+        result = score_all([matched, false_alarm, silent], collar=0, frame_rate=100)
+        self.assertEqual(result["metrics"]["DER"], 25.0)
+        self.assertEqual(result["metrics"]["DER_fa"], 25.0)
+        self.assertEqual([d["DER"] for d in result["eval_details"]], [0.0, 100.0, 0.0])
+
+        for chunk, expected in ((silent, 0.0), (false_alarm, 100.0)):
+            metrics = score_all([chunk], collar=0, frame_rate=100)["metrics"]
+            self.assertEqual(metrics["DER"], expected)
+            self.assertEqual(metrics["DER_fa"], expected)
+
     def test_cli_uses_requested_jer_resolution(self):
         sample = {
             "id": "half",
