@@ -4,6 +4,7 @@
 
 import argparse
 import json
+import math
 import re
 import sys
 from datetime import datetime
@@ -192,17 +193,22 @@ def compute_der_microseg(ref_segs: list[dict], sys_segs: list[dict],
 
 def segments_to_frames(segments: list[dict], duration: float,
                        frame_rate: float = DEFAULT_FRAME_RATE) -> tuple[np.ndarray, list[str]]:
-    step = 1.0 / frame_rate
-    n_frames = int(duration / step)
+    def frame_position(seconds: float) -> float:
+        # Decimal timestamps can land just to either side of an exact frame.
+        position = seconds * frame_rate
+        nearest = round(position)
+        return nearest if abs(position - nearest) < 1e-9 else position
+
+    n_frames = int(frame_position(duration))
     if not segments:
         return np.zeros((n_frames, 0), dtype=np.int8), []
     speaker_ids = sorted(set(seg["speaker_id"] for seg in segments))
     spk_to_idx = {spk: i for i, spk in enumerate(speaker_ids)}
     matrix = np.zeros((n_frames, len(speaker_ids)), dtype=np.int8)
-    times = step * np.arange(n_frames)
     for seg in segments:
-        bi = int(np.searchsorted(times, seg["start_time"]))
-        ei = int(np.searchsorted(times, seg["end_time"]))
+        # Include frame starts in [start_time, end_time), clipped to the chunk.
+        bi = max(0, math.ceil(frame_position(seg["start_time"])))
+        ei = min(n_frames, math.ceil(frame_position(seg["end_time"])))
         if bi < ei:
             matrix[bi:ei, spk_to_idx[seg["speaker_id"]]] = 1
     return matrix, speaker_ids
