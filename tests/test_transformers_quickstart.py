@@ -4,6 +4,8 @@ import ast
 import json
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import sys
 import unittest
 from unittest.mock import Mock
@@ -147,7 +149,7 @@ def test_model_download_entries_distinguish_native_and_toolkit(suffix, entry):
     assert "Fun-ASR-Nano-2512-hf" not in mlt
 
 
-@pytest.mark.parametrize("keywords", [["OpenAI", "recording.wav"], ["recording.wav"], ["dir/clip.wav"]])
+@pytest.mark.parametrize("keywords", [["OpenAI", "recording.wav"], ["recording.wav"], ["dir/clip.wav"], ["VIDEO.MP4"], ["memo.mov"]])
 def test_keywords_swallowing_audio_are_rejected(keywords, monkeypatch):
     hub = Mock()
     monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
@@ -221,6 +223,58 @@ def test_cli_decodes_local_audio(argv, monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, "huggingface_hub", None)
     with pytest.raises(StopIteration):
         native.main(argv)
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="requires FFmpeg")
+def test_phone_recording_and_video_in_script_and_notebook(tmp_path):
+    path = tmp_path / "会议 memo.M4A"
+    subprocess.run([
+        "ffmpeg", "-nostdin", "-v", "error", "-n", "-i", str(ROOT / "examples/reading.mp4"),
+        "-vn", "-ar", "44100", "-ac", "2", "-c:a", "aac", str(path),
+    ], check=True)
+    original = path.read_bytes()
+    notebook = json.loads((ROOT / "examples/colab/fun_asr_nano_transformers.ipynb").read_text())
+    cell = next(c for c in notebook["cells"] if c["id"] == "native-06")
+    prefix = "".join(cell["source"]).split("inputs = processor.apply_transcription_request")[0]
+    for media in (path, ROOT / "examples/reading.mp4"):
+        waveform = native.load_audio(media)
+        assert waveform.ndim == 1 and waveform.dtype == np.float32
+        assert 8.9 * 16000 < len(waveform) < 9.1 * 16000
+        assert np.isfinite(waveform).all() and np.any(waveform)
+        scope = {}
+        exec(prefix.replace('"/content/audio.wav"', repr(str(media))), scope)
+        np.testing.assert_array_equal(scope["waveform"], waveform)
+    assert path.read_bytes() == original
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="requires FFmpeg")
+def test_phone_recording_over_limit_is_rejected(tmp_path):
+    path = tmp_path / "long.m4a"
+    subprocess.run([
+        "ffmpeg", "-nostdin", "-v", "error", "-n", "-f", "s16le", "-ar", "16000",
+        "-ac", "1", "-i", "pipe:0", "-c:a", "aac", str(path),
+    ], input=bytes(62 * 16000 * 2), check=True)
+    with pytest.raises(ValueError, match="60 seconds"):
+        native.load_audio(path)
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="requires FFmpeg")
+def test_invalid_movie_does_not_fall_back_to_the_sample(tmp_path):
+    path = tmp_path / "bad.mov"
+    path.write_bytes(b"invalid movie")
+    with pytest.raises(ValueError, match="first audio track"):
+        native.load_audio(path)
+
+
+def test_phone_recording_without_ffmpeg_fails_before_loading_model(tmp_path, monkeypatch, capsys):
+    media = tmp_path / "memo.m4a"
+    media.touch()
+    monkeypatch.setenv("PATH", "")
+    monkeypatch.setitem(sys.modules, "torch", None)
+    with pytest.raises(SystemExit) as caught:
+        native.main([str(media)])
+    assert caught.value.code == 2
+    assert "FFmpeg" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("argv", [[], ["--keywords", "OpenAI"]])

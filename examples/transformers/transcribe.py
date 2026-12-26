@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 
 import numpy as np
@@ -51,20 +52,45 @@ def validate_runtime(device, dtype, *, cuda_available=False, bf16_supported=Fals
         raise ValueError("The selected CUDA device does not support bfloat16")
 
 
-def load_audio(path):
+def read_recording(path, max_seconds):
     import soundfile as sf
 
+    path = Path(path)
+    if not path.is_file():
+        raise ValueError(f"Choose an existing local recording: {path}")
+    if path.suffix.lower() in (".m4a", ".mp4", ".mov"):
+        # Decode one extra sample at most, so long recordings fail instead of being cut.
+        limit = max_seconds * 16000
+        try:
+            pcm = subprocess.check_output([
+                "ffmpeg", "-nostdin", "-v", "error", "-xerror",
+                "-protocol_whitelist", "file", "-f", "mov", "-i", str(path.absolute()),
+                "-map", "0:a:0", "-ac", "1", "-af", f"aresample=16000,atrim=end_sample={limit + 1}",
+                "-f", "f32le", "pipe:1",
+            ])
+        except FileNotFoundError as exc:
+            raise ValueError("Install FFmpeg on PATH for M4A, MP4 and MOV, or use WAV.") from exc
+        except subprocess.CalledProcessError as exc:
+            raise ValueError(f"FFmpeg could not decode the first audio track in {path}") from exc
+        audio = np.frombuffer(pcm, dtype="<f4")
+        if not 0 < len(audio) <= limit:
+            raise ValueError(f"Use a non-empty recording of at most {max_seconds} seconds")
+        return audio.copy(), 16000
+
     info = sf.info(path)
-    if not info.frames or not 0 < info.duration <= MAX_SECONDS:
-        raise ValueError("Use a non-empty recording of at most 60 seconds")
-    audio, sample_rate = sf.read(path, dtype="float32")
-    return prepare_audio(audio, sample_rate)
+    if not info.frames or not 0 < info.duration <= max_seconds:
+        raise ValueError(f"Use a non-empty recording of at most {max_seconds} seconds")
+    return sf.read(path, dtype="float32")
+
+
+def load_audio(path):
+    return prepare_audio(*read_recording(path, MAX_SECONDS))
 
 
 def looks_like_audio_path(keyword, *, has_files=False):
     """Require a stronger signal when a local recording is already selected."""
     suffixes = (
-        ".wav", ".mp3", ".flac", ".ogg", ".m4a", ".opus", ".aac", ".wma",
+        ".wav", ".mp3", ".flac", ".ogg", ".m4a", ".opus", ".aac", ".wma", ".mp4", ".mov",
     )
     audio_suffix = keyword.lower().endswith(suffixes)
     if has_files:
@@ -95,7 +121,10 @@ def main(argv=None):
             "For a literal filename as a keyword, use --keywords name.wav -- recording.wav."
         )
     languages = languages_for_batch(args.language, len(args.audio) or 1)
-    audio = [load_audio(path) for path in args.audio]
+    try:
+        audio = [load_audio(path) for path in args.audio]
+    except ValueError as exc:
+        parser.error(str(exc))
     import torch
 
     cuda_available = args.device == "cuda" and torch.cuda.is_available()

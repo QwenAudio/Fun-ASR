@@ -3,6 +3,7 @@
 
 import argparse
 import math
+import os
 import sys
 import unicodedata
 from pathlib import Path
@@ -46,6 +47,20 @@ def parse_args() -> argparse.Namespace:
         "--output", type=Path, help="Save a new .srt, .vtt or .json from native timestamps"
     )
     args = parser.parse_args()
+    # nargs="*" also consumes a trailing recording, leaving the demo selected.
+    if args.audio is None and args.hotwords:
+        suffixes = (
+            ".wav", ".wave", ".mp3", ".flac", ".m4a", ".aac", ".ogg", ".opus",
+            ".wma", ".aif", ".aiff", ".mp4", ".mov", ".m4v", ".mkv", ".webm",
+        )
+        if any(
+            word.lower().endswith(suffixes) or os.path.isfile(os.path.expanduser(word))
+            for word in args.hotwords
+        ):
+            parser.error(
+                "Put the audio file before --hotwords or separate it with --, "
+                "e.g. --hotwords London -- clip.wav"
+            )
     if args.audio is not None:
         args.audio = Path(args.audio).expanduser()
         if not args.audio.is_file():

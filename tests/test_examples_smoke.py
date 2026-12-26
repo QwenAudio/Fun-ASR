@@ -169,6 +169,9 @@ class QuickstartInputTests(unittest.TestCase):
             for args, audio, hotwords in (
                 ([], sample, ["开放时间"]),
                 (["--hotwords"], sample, []),
+                (["--hotwords", "AC/DC", "x" * 5000], sample, ["AC/DC", "x" * 5000]),
+                (["--hotwords", "上海", "--", str(clip)], clip, ["上海"]),
+                ([str(clip), "--hotwords", "intro.wav", str(sample)], clip, ["intro.wav", str(sample)]),
                 ([str(clip)], clip, []),
                 ([str(clip), "--hotwords", "上海", "滨海新区"], clip, ["上海", "滨海新区"]),
             ):
@@ -182,6 +185,22 @@ class QuickstartInputTests(unittest.TestCase):
                     options = factory.return_value.generate.call_args.kwargs
                     self.assertEqual(options["input"], [str(audio)])
                     self.assertEqual(options["hotwords"], hotwords)
+
+    def test_audio_path_after_hotwords_fails_before_loading_the_demo(self):
+        for path in (
+            "missing.MP3", "a memo.m4a", "movie.MOV", "video.mkv",
+            str(ROOT / "LICENSE"), str(ROOT / "runtime/llama.cpp/tests/sample.wav"),
+        ):
+            with (
+                self.subTest(path=path),
+                patch.dict("sys.modules", {"funasr": None}),
+                patch("sys.argv", [self.script, "--hotwords", "London", path]),
+                contextlib.redirect_stderr(io.StringIO()) as stderr,
+            ):
+                with self.assertRaises(SystemExit) as caught:
+                    runpy.run_path(self.script, run_name="__main__")
+                self.assertEqual(caught.exception.code, 2)
+                self.assertIn("before --hotwords", stderr.getvalue())
 
     def test_missing_audio_fails_before_loading_funasr(self):
         with tempfile.TemporaryDirectory() as folder:

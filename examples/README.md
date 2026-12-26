@@ -55,7 +55,9 @@ python examples/quickstart.py clip.wav --device cpu --language 中文 --hotwords
 ```
 
 Your own recordings use no hotwords by default. Put the file path before
-`--hotwords` to supply names or phrases. The bundled Mandarin sample uses
+`--hotwords` or separate it with `--`, as in
+`python examples/quickstart.py --hotwords London -- clip.wav`.
+The bundled Mandarin sample uses
 `开放时间` when you omit the file path. Pass `--hotwords` with no values to
 clear that hint. The script checks your file path before loading the model.
 
