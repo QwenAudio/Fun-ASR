@@ -1,4 +1,5 @@
-import numpy as np
+import math
+
 import soundfile as sf
 import torch
 
@@ -24,14 +25,16 @@ def main():
     text = res[0][0]
     print(text)
 
-    chunk_size = 0.72
-    duration = sf.info(wav_path).duration
-    cum_durations = np.arange(chunk_size, duration + chunk_size, chunk_size)
+    chunk_ms = 720
+    info = sf.info(wav_path)
+    # Count prefixes from the source frames so an exact boundary is decoded only once.
+    num_chunks = math.ceil(info.frames * 1000 / (info.samplerate * chunk_ms))
     prev_text = ""
-    for idx, cum_duration in enumerate(cum_durations):
-        audio, rate = load_audio(wav_path, 16000, duration=round(cum_duration, 3))
-        prev_text = m.inference([torch.tensor(audio)], prev_text=prev_text, **kwargs)[0][0]["text"]
-        if idx != len(cum_durations) - 1:
+    for idx in range(1, num_chunks + 1):
+        duration = None if idx == num_chunks else idx * chunk_ms / 1000
+        audio, _ = load_audio(wav_path, 16000, duration=duration)
+        prev_text = m.inference([audio], prev_text=prev_text, **kwargs)[0][0]["text"]
+        if idx < num_chunks:
             prev_text = tokenizer.decode(tokenizer.encode(prev_text)[:-5]).replace("�", "")
         if prev_text:
             print(prev_text)
