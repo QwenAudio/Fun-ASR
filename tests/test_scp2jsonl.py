@@ -91,6 +91,25 @@ def test_url_response_is_closed(tmp_path, convert, open_url, url):
     assert row["speech_length"] == 18
 
 
+@pytest.mark.parametrize("signed", ["audio", "text", "both"])
+def test_utf8_signature_is_not_part_of_the_first_id(tmp_path, convert, signed):
+    run, _ = convert
+    audio = _wav(tmp_path / "first.wav", 1600)
+    scp = f"a {audio}\nb {audio}\n"
+    text = "b second\na first\n"
+    run(("\ufeff" if signed != "text" else "") + scp,
+        ("\ufeff" if signed != "audio" else "") + text)
+    rows = (tmp_path / "output.jsonl").read_text(encoding="utf-8").splitlines()
+    assert [json.loads(row)["messages"][-1]["content"] for row in rows] == ["first", "second"]
+
+
+def test_duplicate_after_utf8_signature_fails_before_loading(tmp_path, convert):
+    run, load = convert
+    with pytest.raises(ValueError, match="duplicate utterance ID 'a'"):
+        run("\ufeffa one.wav\na two.wav", "a first")
+    load.assert_not_called()
+
+
 def test_join_by_id_preserves_scp_order_and_chatml(tmp_path, convert, capsys):
     run, load = convert
     first = _wav(tmp_path / "file one.wav", 1600)
