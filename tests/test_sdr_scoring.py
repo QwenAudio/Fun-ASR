@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.sdr_eval_demo.score_sdr import levenshtein, main, score_all, segments_to_frames, tc_levenshtein
+from tools.sdr_eval_demo.score_sdr import levenshtein, main, score_all, segments_to_frames, tc_levenshtein, tokenize
 
 
 class TestSdrScoring(unittest.TestCase):
@@ -25,6 +25,11 @@ class TestSdrScoring(unittest.TestCase):
             metrics = score_all([chunk], collar=0, frame_rate=100)["metrics"]
             self.assertEqual(metrics["DER"], expected)
             self.assertEqual(metrics["DER_fa"], expected)
+
+    def test_katakana_middle_dot_is_a_separator(self):
+        self.assertEqual(tokenize("ダルル・バディア"), list("ダルルバディア"))
+        self.assertEqual(tokenize("ABC・DEF"), ["abc", "def"])
+        self.assertEqual(tokenize("コーヒー・ティー", "char"), list("コーヒーティー"))
 
     def test_alignment_keeps_the_edit_breakdown_on_ties(self):
         # Two substitutions and delete + match + insert cost the same.
