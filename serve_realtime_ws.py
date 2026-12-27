@@ -483,20 +483,18 @@ class RealtimeASRSession:
         if len(seg_audio) < 1600:
             return ""
         audio_tensor = torch.from_numpy(seg_audio).float()
-        try:
-            results = self.vllm_engine.generate(
-                inputs=[audio_tensor],
-                hotwords=self.asr_kwargs.get("hotwords"),
-                language=self.asr_kwargs.get("language"),
-                max_new_tokens=512,
-            )
-            text = results[0]["text"] if results else ""
-            text = _clean_asr_text(text)
-            self.prev_seg_text = text
-            return text
-        except Exception as e:
-            logger.error("Segment decode error (%s)", type(e).__name__)
-            return ""
+        # A failed confirmed segment would leave a gap in the final transcript.
+        # Let the WebSocket handler fail the session instead of reporting silence.
+        results = self.vllm_engine.generate(
+            inputs=[audio_tensor],
+            hotwords=self.asr_kwargs.get("hotwords"),
+            language=self.asr_kwargs.get("language"),
+            max_new_tokens=512,
+        )
+        text = results[0]["text"] if results else ""
+        text = _clean_asr_text(text)
+        self.prev_seg_text = text
+        return text
 
     def _build_response(self, is_final):
         duration_ms = int(self.total_samples * 1000 / self.sample_rate)
