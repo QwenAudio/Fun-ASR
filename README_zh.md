@@ -2,7 +2,7 @@
 
 「简体中文」|「[English](README.md)」|「[日本語](README_ja.md)」|「[한국어](README_ko.md)」|「[Tiếng Việt](README_vi.md)」
 
-Fun-ASR 是通义实验室的语音识别模型系列。转写中文（含粤语等方言）、英文和日文可选 **Nano**。**MLT-Nano** 支持韩语、越南语、阿拉伯语等 31 种语言。
+Fun-ASR 是通义实验室的语音识别模型系列。转写中文（含粤语等方言）、英文和日文可选 **Nano**。**MLT-Nano** 支持韩语、越南语、[阿拉伯语](docs/arabic.md)等 31 种语言。
 
 [在线试一段录音](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano)。选择 **Chinese · Fun-ASR-Nano** 后点击 **Transcribe**，无需上传个人录音。想试多语言版，可选 **Korean · Fun-ASR-MLT-Nano**。
 
