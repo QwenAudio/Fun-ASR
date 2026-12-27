@@ -4,6 +4,17 @@
 
 准备音频和对应的转写，就能用 LoRA 微调 Nano 的语言模型。这套示例通过 ms-swift v4 的外部插件接口注册 `fun_asr_nano`，使用 Transformers 原生权重 `FunAudioLLM/Fun-ASR-Nano-2512-hf`。如果手里已有带 `model.pt` 的权重，请使用 [FunASR 训练脚本](../../docs/finetune_zh.md)。
 
+## 在浏览器里试跑
+
+[在 Colab 中打开微调笔记本](https://colab.research.google.com/github/QwenAudio/Fun-ASR/blob/main/examples/ms_swift/quickstart.ipynb)，选择 CPU 运行时并点击**全部运行**。用两段录音训练，再试听另外两段录音并比较微调前后的转写。笔记本会从打包后的适配器重新加载权重。关闭运行时前，请保存 `nano-lora.zip`。适配器需要搭配原始 Nano 底座使用。
+
+在本地按下文安装依赖后，在 Fun-ASR 仓库根目录将压缩包解压到新目录，用一段 16 kHz 单声道录音测试。
+
+```bash
+python -m zipfile -e nano-lora.zip downloaded-adapter
+python examples/ms_swift/transcribe.py sample.wav --adapter downloaded-adapter
+```
+
 ## 在 CPU 上试跑
 
 建议使用独立的 Python 3.12 环境。已有兼容的 PyTorch 和 TorchAudio 可以保留。纯 CPU 的 Linux 环境也可以先从 [CPU 安装源](https://download.pytorch.org/whl/cpu) 安装这两个包。

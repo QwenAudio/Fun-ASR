@@ -25,9 +25,11 @@ SAMPLES = {
 
 def checkpoint(model):
     if model is None:
-        from huggingface_hub import snapshot_download
+        from huggingface_hub import constants, snapshot_download
 
-        model = snapshot_download(MODEL_ID, revision=REVISION, token=False)
+        # A pinned revision can trigger a remote tree listing even in offline mode.
+        model = snapshot_download(MODEL_ID, revision=REVISION, token=False,
+                                  local_files_only=constants.HF_HUB_OFFLINE)
     path = Path(model).expanduser().resolve()
     config = path / "config.json"
     if not config.is_file() or json.loads(config.read_text(encoding="utf-8")).get("model_type") != "fun_asr_nano":

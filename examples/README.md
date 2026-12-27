@@ -9,7 +9,7 @@ This path does not require the FunASR toolkit or repository-local remote code.
 
 ## Fine-tune Nano with ms-swift
 
-[Train and reload a LoRA adapter](ms_swift/README.md) using four demo clips or your own recordings and transcripts. [中文指南](ms_swift/README_zh.md)
+[Run in Colab](https://colab.research.google.com/github/QwenAudio/Fun-ASR/blob/main/examples/ms_swift/quickstart.ipynb) · [Train and reload a LoRA adapter](ms_swift/README.md) using four demo clips or your own recordings and transcripts. [中文指南](ms_swift/README_zh.md)
 
 ## Media example
 

@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - 'examples/ms_swift/*.py'
+      - 'examples/ms_swift/quickstart.ipynb'
       - 'examples/ms_swift/requirements.txt'
       - 'data/*_example.jsonl'
       - '.github/workflows/nano-ms-swift.yml'
@@ -52,4 +53,31 @@ jobs:
           for name, tensor in weights.items():
               assert re.search(r"\.language_model\.layers\.\d+\.self_attn\.[qv]_proj\.lora_[AB]\.weight$", name)
               assert tensor.isfinite().all() and tensor.count_nonzero() > 0
+          PY
+
+      - name: Run the public notebook from setup through export and comparison
+        run: |
+          python -m pip install nbclient nbformat ipykernel
+          python - <<'PY'
+          import json, tempfile
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          import nbformat
+          from nbclient import NotebookClient
+
+          book = nbformat.read("examples/ms_swift/quickstart.ipynb", as_version=4)
+          nbformat.validate(book)
+          with tempfile.TemporaryDirectory() as folder:
+              NotebookClient(book, timeout=900, kernel_name="python3").execute(cwd=folder)
+              listen, = [c for c in book.cells if c.id == "listen"]
+              text = "".join(o.text for o in listen.outputs if o.output_type == "stream")
+              assert text.count("Base /") == text.count("LoRA /") == 2
+              archive, = Path(folder).glob("nano-swift/*/nano-lora.zip")
+              with ZipFile(archive) as z:
+                  assert set(z.namelist()) == {"adapter_config.json", "adapter_model.safetensors"}
+                  config = json.loads(z.read("adapter_config.json"))
+                  assert config["base_model_name_or_path"] == "FunAudioLLM/Fun-ASR-Nano-2512-hf"
+                  weights = archive.parent / "training/checkpoint-2/adapter_model.safetensors"
+                  assert z.read(weights.name) == weights.read_bytes()
           PY
