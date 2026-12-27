@@ -4,7 +4,7 @@
 
 Fun-ASR là bộ mô hình nhận dạng giọng nói của Tongyi Lab. Chọn **MLT-Nano** cho tiếng Việt và 30 ngôn ngữ khác. **Nano** hỗ trợ tiếng Trung (gồm tiếng Quảng Đông), tiếng Anh và tiếng Nhật.
 
-[Dùng thử trực tuyến](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano). Chọn **Korean · Fun-ASR-MLT-Nano** rồi nhấn **Transcribe** để thử với mẫu có sẵn. Với bản ghi tiếng Việt, chọn **Fun-ASR-MLT-Nano** và **Vietnamese (vi)**.
+[Thử với bản ghi tiếng Việt của bạn](https://funaudiollm-fun-asr-nano.hf.space/?demo=mlt-vi). Mô hình **Fun-ASR-MLT-Nano** và ngôn ngữ **Vietnamese (vi)** đã được chọn sẵn. Chỉ dùng bản ghi không nhạy cảm trên trang công khai. Nếu chưa có bản ghi, hãy mở [mẫu tiếng Hàn](https://funaudiollm-fun-asr-nano.hf.space/?demo=mlt-ko) rồi nhấn **Transcribe**.
 
 <details>
 <summary>Chạy MLT-Nano trên CPU mà không cần sao chép kho mã</summary>

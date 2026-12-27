@@ -4,7 +4,7 @@
 
 Fun-ASR は通義実験室の音声認識モデルです。日本語、英語、中国語（広東語を含む）には **Nano**、韓国語やベトナム語を含む 31 言語には **MLT-Nano** を使えます。
 
-[デモを開く](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano)。**English · Fun-ASR-Nano** を選び、**Transcribe** をクリックすると、音声をアップロードせずに試せます。日本語のファイルには **Fun-ASR-Nano** と **Japanese (ja)** を選んでください。
+[日本語の音声サンプル](https://funaudiollm-fun-asr-nano.hf.space/?demo=nano-ja)を再生し、**Transcribe** を押すと、書き起こしを確認できます。「五十円」の部分を聞いてみてください。ファイルのアップロードは不要です。
 
 <details>
 <summary>CPU で日本語の短い音声を書き起こす（クローン不要）</summary>
