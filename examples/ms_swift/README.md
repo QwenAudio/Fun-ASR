@@ -17,7 +17,7 @@ python examples/ms_swift/transcribe.py sample.wav --adapter downloaded-adapter
 
 ## First run on CPU
 
-Use a fresh Python 3.12 environment. If you already have a matching PyTorch and TorchAudio pair, keep it. For Linux CPU-only environments, you can install the pair from the [CPU wheel index](https://download.pytorch.org/whl/cpu) first.
+Use a fresh Python 3.12 environment. ms-swift 4.6.2 uses `torch.jit.script`, removed in PyTorch 2.16. Use a separate environment if other projects need newer PyTorch. Keep a compatible PyTorch and TorchAudio pair if already installed. For Linux CPU-only environments, you can install `"torch<2.16" torchaudio` from the [CPU wheel index](https://download.pytorch.org/whl/cpu) first.
 
 ```bash
 git clone https://github.com/QwenAudio/Fun-ASR.git
