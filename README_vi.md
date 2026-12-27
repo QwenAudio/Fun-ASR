@@ -36,6 +36,8 @@ print(result[0]["text"])
 
 [Nhập văn bản bằng giọng nói với Handy](https://github.com/modelscope/FunASR/blob/main/docs/community_projects.md#handy) · Chọn **Fun-ASR Nano Multilingual** cho tiếng Việt. Không cần cài Python.
 
+[Tạo phụ đề SRT cho 31 ngôn ngữ trên CPU](https://www.funasr.com/en/docs/command-line.html#multilingual-transcription-on-cpu)
+
 <div align="center">
 <img src="images/funasr-v2.png">
 </div>

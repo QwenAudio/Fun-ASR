@@ -36,6 +36,8 @@ print(result[0]["text"])
 
 [Handy로 데스크톱 앱에 음성 입력하기](https://github.com/modelscope/FunASR/blob/main/docs/community_projects.md#handy) · 한국어는 **Fun-ASR Nano Multilingual**을 선택하세요. Python을 설치할 필요가 없습니다.
 
+[CPU에서 31개 언어의 SRT 자막 만들기](https://www.funasr.com/en/docs/command-line.html#multilingual-transcription-on-cpu)
+
 <div align="center">
 <img src="images/funasr-v2.png">
 </div>
