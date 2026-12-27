@@ -1,5 +1,6 @@
 # Use a compatible torch and torchaudio pair for your CPU or CUDA runtime.
-torch
+# ms-swift 4.6.2 imports torch.jit.script, removed in PyTorch 2.16.
+torch<2.16
 torchaudio
 transformers>=5.17.0
 ms-swift>=4.6.2,<5
