@@ -56,6 +56,34 @@ class TestSdrChunking(unittest.TestCase):
             self.assertEqual((root / "out.jsonl").read_text(), "")
             self.assertEqual(result.returncode, 1)
 
+    def test_empty_ffmpeg_output_is_not_published(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with wave.open(str(root / "short.wav"), "wb") as audio:
+                audio.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+                audio.writeframes(b"\0\0" * 16000)
+            # The manifest extends one second past the end of the file.
+            source = {"audio_path": "short.wav", "duration": 2}
+            (root / "in.jsonl").write_text(json.dumps(source))
+            command = [
+                sys.executable, str(SCRIPT), "--input-jsonl", "in.jsonl",
+                "--output-jsonl", "out.jsonl", "--cache-dir", "cache",
+                "--max-duration", "1",
+            ]
+            subprocess.run(command, cwd=root, check=True, capture_output=True)
+            rows = (root / "out.jsonl").read_text().splitlines()
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(len(list((root / "cache").iterdir())), 1)
+
+            # Simulate a header-only cache entry produced by an earlier run.
+            cached = next((root / "cache").glob("*.wav"))
+            with wave.open(str(cached), "wb") as audio:
+                audio.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+            subprocess.run(command, cwd=root, check=True, capture_output=True)
+            with wave.open(str(cached), "rb") as audio:
+                self.assertEqual(audio.getnframes(), 16000)
+            self.assertEqual((root / "out.jsonl").read_text().splitlines(), rows)
+
     def test_same_filename_in_different_directories(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

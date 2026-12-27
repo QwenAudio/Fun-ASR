@@ -9,6 +9,7 @@ import math
 import os
 import subprocess
 import sys
+import wave
 from decimal import Decimal
 from pathlib import Path
 
@@ -26,6 +27,17 @@ def generate_oss_signed_url(oss_path: str, ak: str, sk: str, endpoint: str, expi
     auth = oss2.Auth(ak, sk)
     bucket = oss2.Bucket(auth, endpoint, bucket_name)
     return bucket.sign_url('GET', object_key, expires)
+
+
+def has_audio_frames(path: str) -> bool:
+    try:
+        with wave.open(path, "rb") as audio:
+            if not audio.getnframes():
+                return False
+            audio.setpos(audio.getnframes() - 1)
+            return len(audio.readframes(1)) == audio.getnchannels() * audio.getsampwidth()
+    except (OSError, EOFError, wave.Error):
+        return False
 
 
 def slice_audio_ffmpeg(source: str, output_path: str,
@@ -47,7 +59,10 @@ def slice_audio_ffmpeg(source: str, output_path: str,
             if os.path.exists(tmp_path):
                 os.remove(tmp_path)
             return False
-        os.rename(tmp_path, output_path)
+        # ffmpeg can exit successfully with a header-only WAV when seeking past EOF.
+        if not has_audio_frames(tmp_path):
+            raise ValueError("empty or incomplete WAV slice")
+        os.replace(tmp_path, output_path)
         return True
     except subprocess.TimeoutExpired:
         print(f"  [ERROR] ffmpeg timed out", file=sys.stderr)
@@ -326,7 +341,7 @@ def main():
 
                 if args.skip_audio:
                     pass
-                elif os.path.exists(cache_path):
+                elif has_audio_frames(cache_path):
                     skipped_slices += 1
                 else:
                     ok = slice_audio_ffmpeg(audio_source, cache_path,
