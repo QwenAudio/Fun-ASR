@@ -300,10 +300,10 @@ print(res[0]["text"])
 
 ### Phân tách người nói
 
-Ví dụ này là một pipeline FunASR được ghép từ nhiều mô hình: FSMN-VAD chia đoạn audio,
-Fun-ASR-Nano phiên âm, CAM++ gán nhãn người nói và CT-Punc khôi phục
-dấu câu. Các giá trị `start` và `end` là ranh giới đoạn VAD, không phải
-dấu thời gian cấp ký tự gốc đáng tin cậy của checkpoint.
+[Chạy ví dụ phân tách người nói](examples/README.md#speaker-diarization) trên CPU hoặc GPU.
+FSMN-VAD chia đoạn âm thanh, Fun-ASR-Nano phiên âm và CAM++ gán nhãn người nói
+ẩn danh. `start` và `end` là mốc thời gian của đoạn VAD tính bằng mili giây.
+Nếu người nói thay đổi trong cùng một đoạn, hệ thống có thể bỏ sót thay đổi đó.
 
 ```python
 from funasr import AutoModel
@@ -318,7 +318,7 @@ def main():
         vad_model="fsmn-vad",
         vad_kwargs={"max_single_segment_time": 30000},
         spk_model="cam++",
-        punc_model="ct-punc",
+        spk_mode="vad_segment",
         device="cuda:0",
         hub="hf",
     )
@@ -326,8 +326,8 @@ def main():
     wav_path = f"{model.model_path}/example/zh.mp3"
     res = model.generate(input=[wav_path], cache={}, batch_size=1, language="中文")
 
-    # Kết quả theo từng câu kèm nhãn người nói
-    for sent in res[0]["sentence_info"]:
+    # Bản ghi im lặng có thể không có trường sentence_info.
+    for sent in res[0].get("sentence_info", []):
         print(f"Speaker {sent['spk']}: [{sent['start']}ms - {sent['end']}ms] {sent['sentence']}")
 
 

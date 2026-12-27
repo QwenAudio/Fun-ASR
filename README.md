@@ -304,10 +304,11 @@ print(res[0]["text"])
 
 ### Speaker Diarization
 
-This example is a composed FunASR pipeline: FSMN-VAD segments the audio,
-Fun-ASR-Nano transcribes it, CAM++ assigns speaker labels, and CT-Punc restores
-punctuation. The `start` and `end` values are VAD segment boundaries, not
-reliable checkpoint-native character timestamps.
+[Run the speaker example](examples/README.md#speaker-diarization) on CPU or GPU.
+FSMN-VAD splits the recording, Fun-ASR-Nano transcribes it, and CAM++ assigns
+anonymous speaker labels. Each `start` and `end` pair marks a VAD segment in
+milliseconds. A speaker change within a segment can be missed.
+For a short two-person interview, try `--speakers 2` in the example script.
 
 ```python
 from funasr import AutoModel
@@ -322,7 +323,7 @@ def main():
         vad_model="fsmn-vad",
         vad_kwargs={"max_single_segment_time": 30000},
         spk_model="cam++",
-        punc_model="ct-punc",
+        spk_mode="vad_segment",
         device="cuda:0",
         hub="hf",
     )
@@ -330,8 +331,8 @@ def main():
     wav_path = f"{model.model_path}/example/zh.mp3"
     res = model.generate(input=[wav_path], cache={}, batch_size=1, language="中文")
 
-    # Per-sentence results with speaker labels
-    for sent in res[0]["sentence_info"]:
+    # A silent recording can have no sentence_info field.
+    for sent in res[0].get("sentence_info", []):
         print(f"Speaker {sent['spk']}: [{sent['start']}ms - {sent['end']}ms] {sent['sentence']}")
 
 

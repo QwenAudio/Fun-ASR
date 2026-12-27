@@ -217,14 +217,17 @@ print(result[0]["text"])
 この例ではFSMN-VADが音声を分割し、Fun-ASRが文字起こしし、CAM++が話者ラベルを付与します。`sentence_info`の区間はVADセグメント境界であり、checkpoint由来の文字単位タイムスタンプではありません。
 
 ```python
+from funasr import AutoModel
+
 model = AutoModel(
     model="FunAudioLLM/Fun-ASR-Nano-2512",
     trust_remote_code=True,
+    remote_code="./model.py",
     device="cuda:0",
     hub="hf",
     vad_model="fsmn-vad",
     spk_model="cam++",
-    punc_model="ct-punc"
+    spk_mode="vad_segment",
 )
 
 result = model.generate(input=["meeting.wav"], batch_size=1)

@@ -217,6 +217,81 @@ class QuickstartInputTests(unittest.TestCase):
                     self.assertIn(f"Audio file not found: {path}", stderr.getvalue())
 
 
+class SpeakerDiarizationTests(unittest.TestCase):
+    script = str(ROOT / "examples/speaker_diarization.py")
+
+    def test_missing_audio_fails_before_loading_funasr(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.dict("sys.modules", {"funasr": None}),
+            patch("sys.argv", [self.script, str(Path(folder) / "missing.wav")]),
+            contextlib.redirect_stderr(io.StringIO()) as stderr,
+        ):
+            with self.assertRaises(SystemExit) as caught:
+                runpy.run_path(self.script, run_name="__main__")
+            self.assertEqual(caught.exception.code, 2)
+            self.assertIn("Audio file not found", stderr.getvalue())
+
+    def run_example(self, result, *args):
+        clip = ROOT / "runtime/llama.cpp/tests/sample.wav"
+        factory = Mock()
+        factory.return_value.generate.return_value = [result]
+        with (
+            patch.dict("sys.modules", {"funasr": Mock(AutoModel=factory)}),
+            patch("sys.argv", [self.script, str(clip), "--device", "cpu", *args]),
+            contextlib.redirect_stdout(io.StringIO()) as stdout,
+            contextlib.redirect_stderr(io.StringIO()) as stderr,
+        ):
+            runpy.run_path(self.script, run_name="__main__")
+        self.options = factory.call_args.kwargs
+        self.generate = factory.return_value.generate.call_args.kwargs
+        return stdout.getvalue(), stderr.getvalue()
+
+    def test_silence_without_sentence_info_is_not_an_error(self):
+        out, err = self.run_example({"text": "", "timestamp": []})
+        self.assertEqual(out, "")
+        self.assertIn("No speech detected", err)
+
+    def test_missing_labels_for_speech_are_not_silence(self):
+        with self.assertRaisesRegex(SystemExit, "speaker labels"):
+            self.run_example({"text": "Hello"})
+
+    def test_vad_speaker_boundaries_do_not_require_a_punctuation_model(self):
+        out, _ = self.run_example({"sentence_info": [
+            {"spk": 0, "start": 200, "end": 810, "sentence": "你好。"},
+            {"spk": 1, "start": 950, "end": 1540, "sentence": "Hello!"},
+        ]})
+        self.assertEqual(self.options["spk_model"], "cam++")
+        self.assertEqual(self.options["spk_mode"], "vad_segment")
+        self.assertNotIn("punc_model", self.options)
+        self.assertNotIn("preset_spk_num", self.generate)
+        self.assertEqual(out.splitlines(), [
+            "Speaker 0: [200ms - 810ms] 你好。",
+            "Speaker 1: [950ms - 1540ms] Hello!",
+        ])
+
+    def test_known_count_is_a_hint_and_does_not_invent_labels(self):
+        out, err = self.run_example({"sentence_info": [
+            {"spk": 0, "start": 90, "end": 710, "sentence": "Hi."},
+        ]}, "--speakers", "2")
+        self.assertEqual(self.generate["preset_spk_num"], 2)
+        self.assertEqual(out.strip(), "Speaker 0: [90ms - 710ms] Hi.")
+        self.assertIn("requested 2, observed 1", err)
+
+    def test_invalid_speaker_count_fails_before_loading_funasr(self):
+        for count in ("0", "-1", "1.5", "16"):
+            with (
+                self.subTest(count=count),
+                patch.dict("sys.modules", {"funasr": None}),
+                patch("sys.argv", [self.script, "--speakers", count]),
+                contextlib.redirect_stderr(io.StringIO()) as stderr,
+            ):
+                with self.assertRaises(SystemExit) as caught:
+                    runpy.run_path(self.script, run_name="__main__")
+                self.assertEqual(caught.exception.code, 2)
+                self.assertIn("--speakers", stderr.getvalue())
+
+
 class NativeCaptionTests(unittest.TestCase):
     def setUp(self):
         self.script = str(ROOT / "examples/quickstart.py")

@@ -214,14 +214,17 @@ print(result[0]["text"])
 이 예제에서는 FSMN-VAD가 오디오를 분할하고, Fun-ASR가 전사하며, CAM++가 화자 레이블을 지정합니다. `sentence_info` 구간은 VAD 세그먼트 경계이며 체크포인트 기반 문자 단위 타임스탬프가 아닙니다.
 
 ```python
+from funasr import AutoModel
+
 model = AutoModel(
     model="FunAudioLLM/Fun-ASR-MLT-Nano-2512",
     trust_remote_code=True,
+    remote_code="./model.py",
     device="cuda:0",
     hub="hf",
     vad_model="fsmn-vad",
     spk_model="cam++",
-    punc_model="ct-punc"
+    spk_mode="vad_segment",
 )
 
 result = model.generate(input=["meeting.wav"], batch_size=1)
