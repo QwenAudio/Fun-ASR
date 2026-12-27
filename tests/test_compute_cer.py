@@ -64,6 +64,29 @@ class ScoringCoverageTest(unittest.TestCase):
         self.assertNotIn("micro-CER", result.stdout)
         self.assertIn("no reference characters", result.stderr)
 
+    def test_invalid_references_are_rejected_before_matching(self):
+        for record in (None, {"id": "b"}, {"id": "b", "ref": None}, {"id": "b", "ref": 123}):
+            for include_b in (False, True):
+                with self.subTest(record=record, include_b=include_b):
+                    transcripts = {"a": "ok"}
+                    if include_b:
+                        transcripts["b"] = "123"
+                    result = self.score([{"id": "a", "ref": "ok"}, record], transcripts, isolated=True)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn("Reference 2", result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+                    self.assertEqual(result.stdout, "")
+
+    def test_reference_input_must_be_an_array(self):
+        result = self.score({"id": "a", "ref": "ok"}, {"a": "ok"})
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("JSON array", result.stderr)
+
+    def test_integer_key_overrides_string_source_id(self):
+        result = self.score([{"id": "recording", "key": 7, "ref": "ok"}], {"007": "ok"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "files=1  micro-CER=0.00%")
+
     def test_partial_result_warns_about_missing_files(self):
         refs = [{"id": "a", "ref": "abcd"}, {"id": "b", "ref": "abc"}]
         result = self.score(refs, {"a": "abc", "unrelated": "xyz"})
