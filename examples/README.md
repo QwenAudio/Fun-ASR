@@ -7,6 +7,10 @@ and the official `Fun-ASR-Nano-2512-hf` checkpoint. It includes a tested
 CPU script, local audio, batching, keywords and an [upload notebook](colab/fun_asr_nano_transformers.ipynb).
 This path does not require the FunASR toolkit or repository-local remote code.
 
+## Fine-tune Nano with ms-swift
+
+[Train and reload a LoRA adapter](ms_swift/README.md) using four demo clips or your own recordings and transcripts. [中文指南](ms_swift/README_zh.md)
+
 ## Media example
 
 Try [the nine-second video](reading.mp4) and its [bilingual captions](reading.srt)

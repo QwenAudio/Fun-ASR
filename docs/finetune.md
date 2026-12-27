@@ -2,6 +2,8 @@
 
 「[简体中文](finetune_zh.md)」|「English」|「[Tiếng Việt](finetune_vi.md)」
 
+This guide uses the FunASR `model.pt` checkpoint. For the native Transformers `Fun-ASR-Nano-2512-hf` weights, use the [ms-swift LoRA recipe](../examples/ms_swift/README.md).
+
 ## Requirements
 
 ```

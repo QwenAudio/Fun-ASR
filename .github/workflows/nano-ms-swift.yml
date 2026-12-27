@@ -1,0 +1,55 @@
+name: Nano ms-swift LoRA
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'examples/ms_swift/*.py'
+      - 'examples/ms_swift/requirements.txt'
+      - 'data/*_example.jsonl'
+      - '.github/workflows/nano-ms-swift.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  train-and-reload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CUDA_VISIBLE_DEVICES: ''
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Install a matched CPU pair and the training dependencies
+        run: |
+          python -m pip install uv
+          uv venv --python "$(command -v python)" .venv
+          uv pip install --torch-backend cpu 'torch==2.10.*' 'torchaudio==2.10.*' -r examples/ms_swift/requirements.txt
+          uv pip check
+      - name: Train on the Chinese and English examples and transcribe a held-out clip
+        run: .venv/bin/python examples/ms_swift/train.py --output ./nano-lora
+      - name: Check validation and the saved adapter
+        run: |
+          .venv/bin/python - <<'PY'
+          import json, math, re
+          from pathlib import Path
+          from safetensors.torch import load_file
+
+          root = Path("nano-lora/checkpoint-2")
+          state = json.loads((root / "trainer_state.json").read_text())
+          assert state["global_step"] == 2
+          losses = {e["step"]: e["eval_loss"] for e in state["log_history"] if "eval_loss" in e}
+          assert set(losses) == {1, 2} and all(math.isfinite(v) for v in losses.values())
+          weights = load_file(root / "adapter_model.safetensors")
+          assert len(weights) == 112 and sum(t.numel() for t in weights.values()) == 573440
+          for name, tensor in weights.items():
+              assert re.search(r"\.language_model\.layers\.\d+\.self_attn\.[qv]_proj\.lora_[AB]\.weight$", name)
+              assert tensor.isfinite().all() and tensor.count_nonzero() > 0
+          PY
