@@ -127,12 +127,27 @@ python examples/direct_inference.py path/to/audio.wav
 
 ## Speaker diarization
 
-This example enables VAD, CAM++ speaker labels, and punctuation restoration.
+Try the bundled Mandarin clip, then pass your own meeting recording.
+Use `--hub ms` for ModelScope or `--device cuda:0` for a GPU.
 
 ```bash
-python examples/speaker_diarization.py --hub hf --device cuda:0
+python examples/speaker_diarization.py --device cpu
 python examples/speaker_diarization.py path/to/meeting.wav
+python examples/speaker_diarization.py interview.wav --speakers 2
 ```
+
+For a short interview with two known speakers, try `--speakers 2`. Automatic
+detection can assign both voices the same label. Omit the option if unsure.
+The count (1–15) guides clustering. A wrong count can split or merge voices.
+Older toolkits can ignore the count on short clips.
+
+FSMN-VAD splits the recording into speech segments. Nano transcribes each
+segment and CAM++ assigns one anonymous speaker label, such as `Speaker 0`.
+The times are VAD boundaries in milliseconds. A change of speaker within a
+segment can be missed. This mode needs no separate punctuation model.
+A silent file prints `No speech detected.` and exits normally.
+If an older toolkit logs `Missing punc_model` despite printing speaker labels,
+upgrade FunASR with `python -m pip install -U funasr`.
 
 ## vLLM offline batch inference
 
