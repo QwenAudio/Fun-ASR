@@ -34,6 +34,8 @@ print(result[0]["text"])
 
 </details>
 
+[Handy でデスクトップアプリに音声入力する](https://github.com/modelscope/FunASR/blob/main/docs/community_projects.md#handy) · 日本語には **Fun-ASR Nano** を選びます。Python は不要です。
+
 [Windows で MP3 を SRT に変換（Python 不要）](#windows-subtitles) · [Python で字幕を保存](examples/README.md#local-subtitles)
 
 <div align="center">

@@ -34,6 +34,8 @@ For your own recording, replace the `clip` value with `"my recording.wav"`. Omit
 
 </details>
 
+[Dictate into a desktop app with Handy](https://github.com/modelscope/FunASR/blob/main/docs/community_projects.md#handy) · Select **Fun-ASR Nano** for English, Mandarin or Japanese. For Cantonese, Korean or Arabic, choose **Fun-ASR Nano Multilingual**. No Python required.
+
 [Windows MP3 to SRT without Python](#windows-subtitles) · [Python subtitle export](examples/README.md#local-subtitles)
 
 <div align="center">
