@@ -6,6 +6,7 @@ import threading
 import time
 import types
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -183,6 +184,43 @@ def test_final_decode_releases_audio_without_resetting_duration(monkeypatch):
         assert response["duration_ms"] == sample_count * 100
         assert len(session.audio_buffer) == 0
         assert session.audio_buffer_start_sample == session.total_samples
+
+
+@pytest.mark.parametrize("failure_point", ["live", "stop"])
+def test_failed_segment_cannot_be_reported_as_a_complete_transcript(monkeypatch, failure_point):
+    module = load_service_module(monkeypatch)
+
+    class TwoSegmentVad(SilentVad):
+        def feed(self, audio, is_final=False):
+            return [[0, 200], [200, 400]] if failure_point == "live" else [[0, 200]]
+
+        def finalize(self):
+            return [[200, 400]] if failure_point == "stop" else []
+
+    engine = DummyEngine()
+    engine.generate = Mock(side_effect=[[{"text": "hello"}], RuntimeError("second segment failed")])
+    session = module.RealtimeASRSession(engine, {}, TwoSegmentVad())
+    with pytest.raises(RuntimeError, match="second segment failed"):
+        session.add_audio(bytes(6400 * 2))
+        session.decode(is_final=True)
+    assert session.locked_sentences == [{"text": "hello", "start": 0, "end": 200}]
+
+
+def test_preview_failure_and_blank_final_text_are_recoverable(monkeypatch):
+    module = load_service_module(monkeypatch)
+
+    class OpenVad(SilentVad):
+        current_speech_start = 0
+
+    engine = DummyEngine()
+    engine.generate = Mock(side_effect=[RuntimeError("preview failed"), [{"text": ""}]])
+    session = module.RealtimeASRSession(engine, {}, OpenVad())
+    session.add_audio(bytes(16000 * 2))
+    assert session.decode()["is_final"] is False
+    result = session.decode(is_final=True)
+    assert engine.generate.call_count == 2
+    assert result["is_final"] is True
+    assert result["sentences"] == []
 
 
 def test_stop_flushes_short_speech_without_including_vad_padding(monkeypatch):
