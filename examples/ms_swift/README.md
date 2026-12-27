@@ -4,6 +4,17 @@
 
 Use a short recording and a reference transcript to adapt Nano's language model. This recipe registers `fun_asr_nano` through the ms-swift v4 external plugin interface. It uses the native Transformers checkpoint `FunAudioLLM/Fun-ASR-Nano-2512-hf`. For a toolkit checkpoint containing `model.pt`, follow the [FunASR recipe](../../docs/finetune.md).
 
+## Run in a browser
+
+[Open the training notebook in Colab](https://colab.research.google.com/github/QwenAudio/Fun-ASR/blob/main/examples/ms_swift/quickstart.ipynb) and select a CPU runtime. Choose **Run all** to train on two recordings and compare transcripts on two separate clips. Save `nano-lora.zip` before disconnecting. The notebook reloads the exported weights for the comparison. They still require the original Nano base model.
+
+To use the download locally, install the dependencies below. In the Fun-ASR repository root, unpack the ZIP into a new directory and transcribe a 16 kHz mono recording.
+
+```bash
+python -m zipfile -e nano-lora.zip downloaded-adapter
+python examples/ms_swift/transcribe.py sample.wav --adapter downloaded-adapter
+```
+
 ## First run on CPU
 
 Use a fresh Python 3.12 environment. If you already have a matching PyTorch and TorchAudio pair, keep it. For Linux CPU-only environments, you can install the pair from the [CPU wheel index](https://download.pytorch.org/whl/cpu) first.

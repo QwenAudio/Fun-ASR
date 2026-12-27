@@ -110,3 +110,19 @@ def test_reloading_requires_the_final_step(tmp_path):
         for name in ("adapter_config.json", "adapter_model.safetensors"):
             (folder / name).touch()
     assert recipe.final_adapter(tmp_path) == tmp_path / "checkpoint-4"
+
+
+@pytest.mark.parametrize("offline", [True, False])
+def test_cached_revision_respects_offline_mode(tmp_path, monkeypatch, offline):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    (tmp_path / "config.json").write_text('{"model_type":"fun_asr_nano"}')
+    download = Mock(return_value=str(tmp_path))
+    hub = SimpleNamespace(constants=SimpleNamespace(HF_HUB_OFFLINE=offline), snapshot_download=download)
+    monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
+    assert nano_data.checkpoint(None) == tmp_path
+    download.assert_called_once_with(nano_data.MODEL_ID, revision=nano_data.REVISION,
+                                     token=False, local_files_only=offline)
+    assert nano_data.checkpoint(tmp_path) == tmp_path
+    download.assert_called_once()

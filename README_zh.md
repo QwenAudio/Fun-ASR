@@ -59,6 +59,8 @@ print(result[0]["text"])
 
 [魔搭创空间](https://modelscope.cn/studios/FunAudioLLM/Fun-ASR-Nano) 默认使用 **Fun-ASR-Nano**，支持中文（含粤语）、英语和日语。还可选用 SenseVoiceSmall。
 
+[在 Colab 上用 CPU 微调 Nano](https://colab.research.google.com/github/QwenAudio/Fun-ASR/blob/main/examples/ms_swift/quickstart.ipynb)，试听两段录音、对比微调前后的转写并下载 LoRA 适配器。
+
 [可运行示例脚本](examples/README.md) 覆盖快速上手、直接推理、说话人分离、vLLM 批量推理和 Streaming SDK。
 
 [用 BentoML 或 OpenLLM 在 CPU 上启动转写接口](examples/bentoml/README_zh.md)
