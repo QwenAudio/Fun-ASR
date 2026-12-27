@@ -76,6 +76,10 @@ def parse_args() -> argparse.Namespace:
     return args
 
 
+# Scripts written without spaces between words, where a cue may end between tokens.
+UNSPACED_SCRIPTS = ("CJK", "HIRAGANA", "KATAKANA", "IDEOGRAPHIC", "FULLWIDTH", "HALFWIDTH", "THAI")
+
+
 def caption_rows(result):
     """Group native Nano timestamps into subtitle cues without estimating missing times."""
     items = result.get("timestamps")
@@ -101,11 +105,11 @@ def caption_rows(result):
 
         previous_end = times[1]
 
-        # Keep punctuation with the preceding cue and avoid cutting Latin subwords.
+        # Keep punctuation with the preceding cue and avoid cutting words apart.
         punct = all(unicodedata.category(c).startswith("P") for c in token.strip())
-        word_piece = (
-            text and text[-1].isascii() and text[-1].isalnum()
-            and token[0].isascii() and token[0].isalnum()
+        word_piece = text and not any(
+            c.isspace() or unicodedata.name(c, "").startswith(UNSPACED_SCRIPTS)
+            for c in (text[-1], token[0])
         )
         boundary = text.endswith(("。", "！", "？", "!", "?")) or (
             text.endswith(".") and token[0].isspace()
@@ -114,7 +118,7 @@ def caption_rows(result):
         gap = left - end
         phrase = end - start >= 2000 and (gap >= 500 or text.endswith(("、", "，", ",")))
         split = boundary or phrase or gap >= 1000 or right - start > 5000 or len(text) >= 42
-        if split and text.strip() and end > start and not punct and not word_piece:
+        if split and text.strip() and end > start and not punct and (boundary or not word_piece):
             rows.append(dict(start=start, end=end, text=text.strip()))
             text = ""
         if not text:

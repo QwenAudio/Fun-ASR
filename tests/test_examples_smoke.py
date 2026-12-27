@@ -299,3 +299,22 @@ class NativeCaptionTests(unittest.TestCase):
         result = self.result(("The", 0, 0.12), (" ch", 1, 1.12), ("ief", 4.5, 4.6),
                              ("tain", 4.7, 4.8), (" called", 4.9, 5.1), (".", 6, 6.1))
         self.assertEqual([r["text"] for r in cues(result)], ["The chieftain", "called."])
+
+    def test_length_limit_does_not_cut_inside_a_spaced_word(self):
+        cues = runpy.run_path(self.script)["caption_rows"]
+        head = "Honestly nobody in the main office truly"
+        for pieces in ((" don", "'t"), (" caf", "é"), (" 2", ".", "5"),
+                       (" well", "-", "known"), (" Мос", "ква"), (" 안녕", "하세요")):
+            with self.subTest(pieces=pieces):
+                tokens = (head, *pieces, " today")
+                result = self.result(*((t, i * 0.1, i * 0.1 + 0.1) for i, t in enumerate(tokens)))
+                self.assertEqual([r["text"] for r in cues(result)],
+                                 [head + "".join(pieces), "today"])
+
+    def test_unspaced_text_can_still_be_split(self):
+        cues = runpy.run_path(self.script)["caption_rows"]
+        for first, second in (("开" * 42, "放"), ("あ" * 42, "ア"), ("ก" * 42, "ข"),
+                              ("开" * 42, "GPT"), ("a" * 42, "放"), ("Wait!", "Stop")):
+            with self.subTest(second=second):
+                result = self.result((first, 0, 1), (second, 1, 2))
+                self.assertEqual([r["text"] for r in cues(result)], [first, second])
