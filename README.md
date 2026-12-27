@@ -4,7 +4,7 @@
 
 Fun-ASR is a family of speech recognition models from Tongyi Lab. Use **Nano** for Chinese (including Cantonese), English or Japanese. Choose **MLT-Nano** for 31 languages, including Korean, [Arabic](docs/arabic.md) and Vietnamese.
 
-[Try a public recording](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano). Select **English · Fun-ASR-Nano** and click **Transcribe**. Look for “fifty pieces of gold” at the end. For Korean, try **Korean · Fun-ASR-MLT-Nano**.
+[Play the English example](https://funaudiollm-fun-asr-nano.hf.space/?demo=nano-en) and click **Transcribe**. Listen for “fifty pieces of gold” at the end. Try the same clip with [MLT-Nano](https://funaudiollm-fun-asr-nano.hf.space/?demo=mlt-en) or [SenseVoiceSmall](https://funaudiollm-fun-asr-nano.hf.space/?demo=sensevoice-en), or switch to [Korean](https://funaudiollm-fun-asr-nano.hf.space/?demo=mlt-ko). No upload is needed.
 
 <details>
 <summary>Transcribe a short clip locally on CPU · no repository checkout</summary>

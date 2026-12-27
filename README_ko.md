@@ -4,7 +4,7 @@
 
 Fun-ASR는 Tongyi Lab의 음성 인식 모델 제품군입니다. 한국어를 비롯한 31개 언어에는 **MLT-Nano**를 사용하세요. **Nano**는 중국어(광둥어 포함), 영어, 일본어를 지원합니다.
 
-[데모 열기](https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano)에서 **Korean · Fun-ASR-MLT-Nano** 예제를 선택하고 **Transcribe**를 누르세요. 파일을 올리지 않아도 한국어 인식 결과를 확인할 수 있습니다.
+[한국어 음성 예제](https://funaudiollm-fun-asr-nano.hf.space/?demo=mlt-ko)를 재생한 뒤 **Transcribe**를 누르세요. 별도의 파일을 올리지 않아도 **Fun-ASR-MLT-Nano**의 한국어 인식 결과를 확인할 수 있습니다.
 
 <details>
 <summary>저장소를 복제하지 않고 CPU로 한국어 음성 받아쓰기</summary>

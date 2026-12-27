@@ -7,6 +7,8 @@ clean recordings in Modern Standard Arabic. The smaller language set of
 Fun-ASR-Nano does not include Arabic. This example uses the FunASR Python
 API on a local file. No repository checkout or GPU is required.
 
+[Open the Arabic demo](https://funaudiollm-fun-asr-nano.hf.space/?demo=mlt-ar). MLT-Nano and Arabic are already selected. Add a short, non-sensitive recording and press **Transcribe**. For private audio, use the local example below.
+
 ## Transcribe a WAV
 
 Install compatible PyTorch and torchaudio builds in your Python environment.
@@ -65,6 +67,8 @@ the models once and repeat the `generate` call for each file.
   written out as words.
 
 ## العربية
+
+[جرّب التفريغ بالعربية على الويب](https://funaudiollm-fun-asr-nano.hf.space/?demo=mlt-ar). تم اختيار النموذج واللغة مسبقًا. أضف تسجيلًا قصيرًا لا يتضمن معلومات خاصة واضغط **Transcribe**. استخدم المثال المحلي أعلاه للتسجيلات الخاصة.
 
 لتفريغ مقاطع قصيرة وواضحة بالعربية الفصحى على المعالج، استخدم
 **Fun-ASR-MLT-Nano** مع كاشف النشاط الصوتي. احفظ التسجيل باسم
