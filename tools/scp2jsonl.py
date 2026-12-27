@@ -73,7 +73,7 @@ class LineProcessor:
 
 def _read_manifest(path):
     records = {}
-    with open(path, encoding="utf-8") as stream:
+    with open(path, encoding="utf-8-sig") as stream:
         for number, line in enumerate(stream, 1):
             fields = line.split(maxsplit=1)
             if not fields:
