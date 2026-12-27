@@ -61,6 +61,26 @@ The bundled Mandarin sample uses
 `开放时间` when you omit the file path. Pass `--hotwords` with no values to
 clear that hint. The script checks your file path before loading the model.
 
+### Transcribe a waveform in memory
+
+Run this from the repository root with the toolkit checkpoint. If you already
+have a mono NumPy array or CPU tensor, pass it with its original sample rate
+in `fs`. The model resamples it for the frontend.
+
+```python
+import soundfile as sf
+from funasr import AutoModel
+from model import FunASRNano  # Register the implementation from this checkout.
+
+model = AutoModel(
+    model="FunAudioLLM/Fun-ASR-Nano-2512", device="cpu",
+    trust_remote_code=True, remote_code="./model.py",
+)
+samples, rate = sf.read("runtime/llama.cpp/tests/sample.wav", dtype="float32")
+result = model.generate(input=samples, fs=rate, cache={}, language="中文")
+print(result[0]["text"])  # 我想问我在滨海新区有房
+```
+
 ## Local subtitles
 
 Use the original **Fun-ASR-Nano-2512** toolkit checkpoint with CTC weights.

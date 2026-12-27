@@ -8,6 +8,7 @@ import time
 import traceback
 from typing import Union
 
+import numpy as np
 import torch
 import torch.nn as nn
 
@@ -428,6 +429,7 @@ class FunASRNano(nn.Module):
                 break
             if len(input_ids) > kwargs.get("max_token_length", 1500):
                 break
+            audio = None
             if isinstance(user_prompt, (list, tuple)):
                 user_prompt, audio = user_prompt
             if i == 0:
@@ -470,12 +472,13 @@ class FunASRNano(nn.Module):
                     )
                     if sub_str.startswith("!"):
                         sub_str = sub_str[1:]
-                        if sub_str.startswith("!"):  # !!: audio sample point
+                        if sub_str == "!" and audio is not None:  # !!: in-memory audio
                             sub_str = audio
-                        # VAD also supplies fs. Decode to the frontend rate and preserve audio_fs.
+                        # fs describes the input here, but the loader uses fs for its output.
                         time1 = time.perf_counter()
                         data_src = load_audio_text_image_video(
-                            sub_str, **{**kwargs, "fs": frontend.fs}
+                            sub_str,
+                            **{"audio_fs": kwargs.get("fs", 16000), **kwargs, "fs": frontend.fs},
                         )
                         time2 = time.perf_counter()
                         meta_data["load_data"] = f"{time2 - time1:0.3f}"
@@ -657,14 +660,21 @@ class FunASRNano(nn.Module):
             prompt += "，不进行文本规整"
         return prompt + "："
 
-    def generate_chatml(self, prompt: str, data: Union[str, torch.Tensor]):
+    def generate_chatml(
+        self, prompt: str, data: Union[str, os.PathLike, np.ndarray, torch.Tensor]
+    ):
+        if isinstance(data, os.PathLike):
+            data = os.fsdecode(data)
+        if isinstance(data, np.ndarray) and np.issubdtype(data.dtype, np.floating):
+            # SoundFile defaults to float64. The resampler expects float32.
+            data = np.ascontiguousarray(data, dtype=np.float32)
         if isinstance(data, str):
             return [
                 {"role": "system", "content": "You are a helpful assistant."},
                 {"role": "user", "content": f"{prompt}<|startofspeech|>!{data}<|endofspeech|>"},
                 {"role": "assistant", "content": "null"},
             ]
-        elif isinstance(data, torch.Tensor):
+        elif isinstance(data, (np.ndarray, torch.Tensor)):
             return [
                 {"role": "system", "content": "You are a helpful assistant."},
                 {
