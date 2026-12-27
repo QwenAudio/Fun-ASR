@@ -264,7 +264,7 @@ def tokenize(text: str, mode: str = "mixed") -> list[str]:
                 tokens.append(ch)
             else:
                 buf.append(ch)
-        elif _is_cjk(ch):
+        elif _is_cjk(ch) and ch != "・":
             if buf:
                 tokens.append("".join(buf)); buf = []
             tokens.append(ch)
