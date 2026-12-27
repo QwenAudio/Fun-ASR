@@ -34,6 +34,8 @@ print(result[0]["text"])
 
 </details>
 
+[Nhập văn bản bằng giọng nói với Handy](https://github.com/modelscope/FunASR/blob/main/docs/community_projects.md#handy) · Chọn **Fun-ASR Nano Multilingual** cho tiếng Việt. Không cần cài Python.
+
 <div align="center">
 <img src="images/funasr-v2.png">
 </div>

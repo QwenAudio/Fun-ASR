@@ -36,6 +36,8 @@ print(result[0]["text"])
 
 </details>
 
+[用 Handy 在电脑上听写](https://github.com/modelscope/FunASR/blob/main/docs/community_projects_zh.md#handy) · 普通话、英语或日语可选 **Fun-ASR Nano**，粤语、韩语或阿拉伯语选 **Fun-ASR Nano Multilingual**。无需安装 Python。
+
 [Windows 本机把 MP3 转成 SRT，无需 Python](#windows-subtitles) · [用 Python 导出字幕](examples/README.md#local-subtitles)
 
 <div align="center">
