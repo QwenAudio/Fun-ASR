@@ -7,4 +7,6 @@ peft
 numpy
 soundfile
 librosa
+# ms-swift's message preprocessor imports datasets.features.Json.
+datasets>=4.7
 pyarrow
