@@ -472,7 +472,9 @@ Please refer to [docs/finetune.md](docs/finetune.md)
 
 # Performance 📝
 
-We evaluated Fun-ASR against other state-of-the-art models on open-source benchmarks, Chinese dialect datasets, and industry-specific test sets. The results demonstrate that Fun-ASR achieves superior performance across various scenarios.
+**Lower word error rate (WER) is better.** Compare models within the same row. On AIShell1, for example, Seed-ASR reports 0.68% and Fun-ASR-nano reports 1.80%. The separate Seed-ASR\* column uses the official API. These comparisons apply to the listed test sets and evaluation settings.
+
+The Fun-ASR-nano column refers to the 0.8B model. The last column reports results for the 7.7B Fun-ASR model. See the [Fun-ASR Technical Report](https://arxiv.org/abs/2509.12508) for background.
 
 ### 1. Open-Source Dataset Performance (WER %)
 
