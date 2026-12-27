@@ -28,11 +28,12 @@ def edist(r, h):
 
 
 def reference_stem(item):
-    identifier = item.get("id", item.get("key"))
+    identifier = item.get("id")
+    # A separate key can name the transcript for a string source ID.
+    if type(identifier) is not int:
+        identifier = item.get("key", identifier)
     if type(identifier) is int:
         return f"{identifier:03d}"
-    # A separate key can name the transcript for a string source ID.
-    identifier = item.get("key", identifier)
     if isinstance(identifier, str) and identifier.strip():
         return identifier
     return None
@@ -49,7 +50,12 @@ def main():
 
     refs = {}
     with args.refs.open(encoding="utf-8") as source:
-        for index, item in enumerate(json.load(source), 1):
+        records = json.load(source)
+        if not isinstance(records, list):
+            parser.error("--refs must contain a JSON array")
+        for index, item in enumerate(records, 1):
+            if not isinstance(item, dict) or not isinstance(item.get("ref"), str):
+                parser.error(f"Reference {index} must be an object with a string 'ref'")
             stem = reference_stem(item)
             if stem is None:
                 parser.error(f"Reference {index} needs an integer or nonempty string id or key")
