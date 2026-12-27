@@ -2,6 +2,8 @@
 
 「简体中文」|「[English](finetune.md)」|「[Tiếng Việt](finetune_vi.md)」
 
+本页使用 FunASR 的 `model.pt` 权重。若使用 Transformers 原生 `Fun-ASR-Nano-2512-hf`，请看 [ms-swift LoRA 微调](../examples/ms_swift/README_zh.md)。
+
 ## 安装训练环境
 
 ```

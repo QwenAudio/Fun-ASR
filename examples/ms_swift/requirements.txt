@@ -1,0 +1,10 @@
+# Use a compatible torch and torchaudio pair for your CPU or CUDA runtime.
+torch
+torchaudio
+transformers>=5.17.0
+ms-swift>=4.6.2,<5
+peft
+numpy
+soundfile
+librosa
+pyarrow

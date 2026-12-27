@@ -341,7 +341,9 @@ if __name__ == "__main__":
 
 # 微调
 
-详情请参考 [docs/finetune_zh.md](docs/finetune_zh.md)
+用 [ms-swift 和 LoRA](examples/ms_swift/README_zh.md) 在 CPU 或单张 GPU 上微调 Nano。默认示例使用四段中英文录音，完成训练后自动重载适配器并识别一段验证录音。
+
+使用带 `model.pt` 的权重请查看 [FunASR 微调指南](docs/finetune_zh.md)。
 
 <a name="性能评测"></a>
 

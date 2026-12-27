@@ -466,7 +466,9 @@ pip install "funasr>=1.3.26" "vllm>=0.12.0"
 
 # Finetune
 
-Please refer to [docs/finetune.md](docs/finetune.md)
+Adapt Nano on CPU or one GPU with [ms-swift and LoRA](examples/ms_swift/README.md). The four-clip example trains an adapter, reloads it and transcribes a held-out recording.
+
+For checkpoints with `model.pt`, use the [FunASR training guide](docs/finetune.md).
 
 <a name="performance-evaluation"></a>
 
