@@ -117,6 +117,43 @@ python examples/quickstart.py clip.wav --device cpu --language 英文 --output c
   with the same mono 16 kHz PCM16 WAV and any of the three files. Ratings
   describe sound quality, not transcription accuracy.
 
+### Speech after a pause
+
+If the transcript skips a sentence after a pause, try the same recording with
+`--vad`. Run this command from the repository root with a current FunASR
+installation. Replace `call.wav` with your recording.
+
+```bash
+python examples/quickstart.py call.wav --device cpu --language 中文 --vad --output call.srt
+```
+
+The first run downloads FSMN-VAD from the selected hub. Nano transcribes each
+detected speech region separately. Subtitle times stay relative to the start
+of the file. Omit `--output call.srt` to print just the transcript. The default
+command without `--vad` still processes the whole clip in one pass.
+
+Check the result in the [local subtitle player](https://qwenaudio.github.io/qwen-audio-jev/caption-gaps/sync.html#files).
+Select **Include words in preview and downloads** to keep the text when saving
+a timing correction. Otherwise you get numbered placeholders such as `Cue 1`.
+
+In a CPU test with two Mandarin clips separated by 2.5 seconds of silence,
+the single pass missed the second sentence. With `--vad`, the first sentence
+ended at 5.81 s and the next began at 9.28 s.
+
+**Still missing speech?** Try replacing `--vad` with `--vad-silence-ms 800`
+and choose a new output filename. With 650 ms of added silence, the default
+detector returned one region. Setting this threshold recovered the second
+sentence but also split the first into two regions. Compare both transcripts
+before choosing a threshold. See the [Python API guide](https://www.funasr.com/en/docs/python-api.html#nano-merge-vad)
+to inspect the detected boundaries.
+
+**停顿之后漏句时**，用上面的命令逐段识别。首次运行会从所选模型站下载
+FSMN-VAD，字幕时间从文件开头算起。短停顿仍漏句时，可以把 `--vad` 换成
+`--vad-silence-ms 800`，更换输出文件名后重试。这也可能把完整的句子切开，
+建议[对照分段结果](https://www.funasr.com/docs/python-api.html#nano-merge-vad)。
+在[本地字幕校时页](https://qwenaudio.github.io/qwen-audio-jev/caption-gaps/sync.html?lang=zh#files)
+勾选“在预览和下载中保留字幕原文”，导出的文件才会包含原文。
+
 ### Timestamps for split characters
 
 For example, decoding the two token IDs for `郗` separately gives `��`.

@@ -62,6 +62,28 @@ def _decode_timestamp_tokens(items, tokenizer, merge_byte_tokens=False):
     return decoded
 
 
+def _anchor_punctuation(timestamps):
+    """Keep internal punctuation with the preceding speech, as in FunASR #3703."""
+    # Older supported FunASR versions lack the toolkit helper. Use only the
+    # same sentence marks so symbols, byte fragments and scores stay intact.
+    previous_end = None
+    pending = []
+    for item in timestamps:
+        token = item["token"]
+        if not token or re.fullmatch(r"<[^>]*>", token):
+            continue
+        if all(char in "。！？，、；：.,!?;:" for char in token):
+            if previous_end is not None:
+                pending.append(item)
+            continue
+        # Wait for speech on both sides. Leading and trailing marks keep
+        # their original alignment, including a final mark before <sil>.
+        for mark in pending:
+            mark["start_time"] = mark["end_time"] = previous_end
+        pending.clear()
+        previous_end = item["end_time"]
+
+
 def _normalize_checkpoint_state(state):
     while isinstance(state, dict):
         wrapped = next(
@@ -876,6 +898,7 @@ class FunASRNano(nn.Module):
                 result[field] = _decode_timestamp_tokens(
                     result[field], self.ctc_tokenizer, kwargs.get("merge_byte_tokens", False)
                 )
+            _anchor_punctuation(result["timestamps"])
 
         if ibest_writer is not None:
             ibest_writer["text"][key[0]] = response.replace("\n", " ")

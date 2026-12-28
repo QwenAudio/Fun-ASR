@@ -296,14 +296,14 @@ class NativeCaptionTests(unittest.TestCase):
     def setUp(self):
         self.script = str(ROOT / "examples/quickstart.py")
 
-    def run_example(self, path, result):
+    def run_example(self, path, result, *args):
         with tempfile.TemporaryDirectory() as folder:
             clip = Path(folder) / "clip.wav"
             clip.touch()
             factory = Mock()
             factory.return_value.model = SimpleNamespace()
             factory.return_value.generate.return_value = [result]
-            argv = [self.script, str(clip), "--device", "cpu", "--output", str(path)]
+            argv = [self.script, str(clip), "--device", "cpu", "--output", str(path), *args]
             modules = {
                 "funasr": Mock(AutoModel=factory),
                 "model": SimpleNamespace(FunASRNano=SimpleNamespace),
@@ -316,6 +316,7 @@ class NativeCaptionTests(unittest.TestCase):
             ):
                 sys.modules.pop("client_python", None)
                 runpy.run_path(self.script, run_name="__main__")
+            self.model_options = factory.call_args.kwargs
             return factory.return_value.generate.call_args.kwargs
 
     @staticmethod
@@ -335,6 +336,8 @@ class NativeCaptionTests(unittest.TestCase):
                 path = Path(folder) / ("clip." + ext)
                 options = self.run_example(path, result)
                 self.assertIs(options["merge_byte_tokens"], True)
+                self.assertNotIn("vad_model", self.model_options)
+                self.assertNotIn("sentence_timestamp", options)
                 self.assertEqual(options["hotwords"], [])
                 text = path.read_text(encoding="utf-8")
                 if ext == "srt":
@@ -351,6 +354,69 @@ class NativeCaptionTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     self.run_example(path, result)
                 self.assertEqual(path.read_text(encoding="utf-8"), text)
+
+    def test_vad_exports_each_region_once_on_the_original_timeline(self):
+        result = self.result(("你好", 0.5, 1.2), ("再见", 1.7, 2.4))
+        result.update(text="你好 再见", sentence_info=[
+            {"text": "你好", "timestamp": [[500, 1200]]},
+            {"text": "再见", "timestamp": [[1700, 2400]]},
+        ])
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "clip.srt"
+            options = self.run_example(path, result, "--vad")
+            self.assertEqual(self.model_options["vad_model"], "fsmn-vad")
+            self.assertIs(options["merge_vad"], False)
+            self.assertEqual(options["sentence_timestamp"], "vad")
+            self.assertNotIn("max_end_silence_time", options)
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("1\n00:00:00,500 --> 00:00:01,200\n你好", text)
+            self.assertIn("2\n00:00:01,700 --> 00:00:02,400\n再见", text)
+
+    def test_vad_fails_before_writing_partial_subtitles(self):
+        first = {"text": "one", "timestamp": [[0, 500]]}
+        last = {"text": "two", "timestamp": [[1200, 1500]]}
+        valid = self.result(("one", 0, 0.5), ("two", 1.2, 1.5))
+        valid.update(text="one two", sentence_info=[first, last])
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "clip.vtt"
+            for change in (
+                {"sentence_info": []},
+                {"text": "one more two"},
+                {"sentence_info": [first]},
+                {"sentence_info": [first, dict(last, timestamp=[])]},
+                {"sentence_info": [first, dict(last, timestamp=[[0, 300]])]},
+                {"timestamps": valid["timestamps"][:1]},
+                {"timestamps": valid["timestamps"] + valid["timestamps"][-1:]},
+            ):
+                with self.subTest(change=change), self.assertRaises(SystemExit) as caught:
+                    self.run_example(path, {**valid, **change}, "--vad")
+                self.assertIn("timestamp", str(caught.exception).lower())
+                self.assertFalse(path.exists())
+
+    def test_short_pause_tuning_enables_vad_without_changing_defaults(self):
+        result = self.result(("hello", 0.1, 0.5))
+        result["sentence_info"] = [{"text": "hello", "timestamp": [[100, 500]]}]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "clip.json"
+            options = self.run_example(path, result, "--vad-silence-ms", "800")
+            self.assertEqual(self.model_options["vad_model"], "fsmn-vad")
+            self.assertEqual(options["max_end_silence_time"], 800)
+            self.assertIs(options["merge_vad"], False)
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["sentence_info"], [
+                {"start": 100, "end": 500, "text": "hello"},
+            ])
+
+    def test_invalid_vad_silence_fails_before_model_load(self):
+        for value in ("0", "-100"):
+            with (
+                self.subTest(value=value),
+                patch.dict("sys.modules", {"funasr": None}),
+                patch("sys.argv", [self.script, "--vad-silence-ms", value]),
+                contextlib.redirect_stderr(io.StringIO()) as stderr,
+                self.assertRaises(SystemExit),
+            ):
+                runpy.run_path(self.script, run_name="__main__")
+            self.assertIn("positive", stderr.getvalue())
 
     def test_never_publish_a_partial_or_untimed_track(self):
         with tempfile.TemporaryDirectory() as folder:

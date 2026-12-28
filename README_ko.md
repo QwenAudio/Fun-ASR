@@ -172,7 +172,7 @@ python examples/quickstart.py --device cpu --output sample.srt
 <details>
 <summary>CPU에서 예제 일본어 음성의 타임스탬프 확인하기</summary>
 
-저장소 루트에서 실행하세요. 각 행은 토큰, 시작 및 종료 시간(초), 정렬 점수를 표시합니다. 문장 부호의 길이는 0초일 수 있습니다. 이 예제는 기본 Nano 모델을 사용합니다. 한국어용 MLT-Nano와 Transformers, vLLM은 각각 별도 패키지를 사용합니다.
+저장소 루트에서 실행하세요. 각 행은 토큰, 시작 및 종료 시간(초), 정렬 점수를 표시합니다. 발화 중간의 문장 부호는 앞 토큰이 끝나는 시점에 표시되며 길이는 0초입니다. 정적 이후 발화가 누락되면 [`--vad`로 구간별 인식](examples/README.md#speech-after-a-pause)을 시도해 보세요. 이 예제는 기본 Nano 모델을 사용합니다. 한국어용 MLT-Nano와 Transformers, vLLM은 각각 별도 패키지를 사용합니다.
 
 ```python
 from funasr import AutoModel

@@ -164,7 +164,7 @@ python examples/quickstart.py --device cpu --output sample.srt
 <details>
 <summary>Xem dấu thời gian trên CPU với tệp tiếng Nhật đi kèm</summary>
 
-Chạy từ thư mục gốc của kho mã. Mỗi dòng hiển thị token, thời điểm bắt đầu và kết thúc tính bằng giây cùng điểm căn chỉnh. Dấu câu có thể có thời lượng bằng 0. Ví dụ này dùng Nano gốc. MLT-Nano, Transformers và vLLM có các gói riêng.
+Chạy từ thư mục gốc của kho mã. Mỗi dòng hiển thị token, thời điểm bắt đầu và kết thúc tính bằng giây cùng điểm căn chỉnh. Dấu câu giữa hai token lời nói có thời lượng bằng 0 và được đặt ở cuối token trước đó. Nếu bị mất lời sau khoảng lặng, hãy [thử nhận dạng từng đoạn bằng `--vad`](examples/README.md#speech-after-a-pause). Ví dụ này dùng Nano gốc. MLT-Nano, Transformers và vLLM có các gói riêng.
 
 ```python
 from funasr import AutoModel
