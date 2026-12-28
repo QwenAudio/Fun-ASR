@@ -41,6 +41,23 @@ class TestSdrChunking(unittest.TestCase):
         ]
         self.assertEqual(group_segments_into_chunks(segments, 0.1), [segments[:2], segments[2:]])
 
+    def test_move_overlapping_speech_to_the_next_chunk(self):
+        segments = [
+            {"start_time": 0, "end_time": 4},
+            {"start_time": 4, "end_time": 9},
+            {"start_time": 5, "end_time": 6},
+            {"start_time": 8, "end_time": 14},
+        ]
+        self.assertEqual(group_segments_into_chunks(segments, 10), [segments[:1], segments[1:]])
+
+    def test_overlap_longer_than_limit_keeps_complete_segments(self):
+        segments = [
+            {"start_time": 0, "end_time": 1},
+            {"start_time": 2, "end_time": 9},
+            {"start_time": 8, "end_time": 13},
+        ]
+        self.assertEqual(group_segments_into_chunks(segments, 10), [segments[:2], segments[2:]])
+
     def test_cli_fails_when_all_slices_fail(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
