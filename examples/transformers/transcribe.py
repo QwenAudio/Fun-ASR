@@ -73,6 +73,21 @@ def read_recording(path, max_seconds):
         except subprocess.CalledProcessError as exc:
             raise ValueError(f"FFmpeg could not decode the first audio track in {path}") from exc
         audio = np.frombuffer(pcm, dtype="<f4")
+        # The final AAC frame can extend past the track's presentation duration.
+        try:
+            probe = subprocess.check_output([
+                "ffprobe", "-v", "error", "-protocol_whitelist", "file", "-f", "mov",
+                "-select_streams", "a:0", "-show_entries", "stream=codec_name,duration",
+                "-of", "json", str(path.absolute()),
+            ])
+        except (FileNotFoundError, subprocess.CalledProcessError):
+            pass  # Keep the decoded length when ffprobe is unavailable.
+        else:
+            for stream in json.loads(probe)["streams"]:
+                if stream.get("codec_name") == "aac" and "duration" in stream:
+                    duration = float(stream["duration"])
+                    if 0 < duration <= max_seconds:
+                        audio = audio[:round(duration * 16000)]
         if not 0 < len(audio) <= limit:
             raise ValueError(f"Use a non-empty recording of at most {max_seconds} seconds")
         return audio.copy(), 16000
