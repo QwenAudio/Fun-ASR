@@ -140,6 +140,49 @@ def test_mismatched_keys_cannot_silently_relabel_clips(nano):
         transcribe(nano, [torch.ones(1), torch.ones(2)], key=["a"])
 
 
+def test_only_transcript_punctuation_moves_before_a_pause(nano):
+    # The greedy CTC alignment and transcript both place the comma at frame 5.
+    pieces = {1: "好", 2: "，", 3: "来", 4: "。"}
+    nano.blank_id = 0
+    nano.ctc_decoder = lambda x, lengths: (
+        torch.nn.functional.one_hot(x[..., 0].long(), 5).float() * 12, lengths
+    )
+    nano.ctc = SimpleNamespace(log_softmax=lambda x: x.log_softmax(-1))
+    nano.ctc_tokenizer = SimpleNamespace(
+        encode=lambda text: list(pieces),
+        decode=lambda ids: "".join(pieces[i] for i in ids),
+    )
+    tokenizer = SimpleNamespace(encode=lambda text: [1], batch_decode=lambda *a, **kw: ["好，来。"])
+    rows, _ = nano.inference(
+        [torch.tensor([1, 0, 0, 0, 0, 2, 3, 4], dtype=torch.float32)],
+        tokenizer=tokenizer,
+        frontend=SimpleNamespace(fs=16000, frame_shift=10, lfr_n=1),
+        device="cpu",
+    )
+    row = rows[0]
+    assert row["text"] == row["ctc_text"] == "好，来。"
+    assert row["ctc_timestamps"][1] == {
+        "token": "，", "start_time": 0.3, "end_time": 0.36, "score": 1.0
+    }
+    expected = [item.copy() for item in row["ctc_timestamps"]]
+    expected[1].update(start_time=0.06, end_time=0.06)
+    assert row["timestamps"] == expected
+
+
+@pytest.mark.parametrize("token", ["郗", "�", "++", "$", "A.", "🎸"])
+def test_internal_punctuation_keeps_spoken_and_special_spans(token):
+    tokens = ["!", token, "，", "?!", "<sil>", "好", "。", "<sil>"]
+    timestamps = [
+        dict(token=text, start_time=i, end_time=i + 1, score=0.8)
+        for i, text in enumerate(tokens)
+    ]
+    expected = [item.copy() for item in timestamps]
+    for i in (2, 3):
+        expected[i].update(start_time=2, end_time=2)
+    model._anchor_punctuation(timestamps)
+    assert timestamps == expected
+
+
 class ByteTokenizer:
     """A small byte vocabulary with a merged prefix and literal U+FFFD."""
 

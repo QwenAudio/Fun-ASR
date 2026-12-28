@@ -173,7 +173,7 @@ python examples/quickstart.py --device cpu --output sample.srt
 <details>
 <summary>付属の日本語音声でタイムスタンプを確認する（CPU）</summary>
 
-リポジトリのルートで実行してください。各行にはトークン、開始時刻と終了時刻（秒）、アライメントスコアが表示されます。句読点の長さは 0 秒になることがあります。この例では Nano のネイティブ版を使います。MLT-Nano、Transformers、vLLM はそれぞれ別のパッケージです。
+リポジトリのルートで実行してください。各行にはトークン、開始時刻と終了時刻（秒）、アライメントスコアが表示されます。発話の途中にある句読点は、直前のトークンの終了時刻に合わせ、長さを 0 秒とします。無音の後で発話が抜ける場合は、[`--vad` で音声を区間ごとに認識](examples/README.md#speech-after-a-pause)してみてください。この例では Nano のネイティブ版を使います。MLT-Nano、Transformers、vLLM はそれぞれ別のパッケージです。
 
 ```python
 from funasr import AutoModel

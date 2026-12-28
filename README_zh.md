@@ -210,7 +210,7 @@ python examples/quickstart.py --device cpu --output sample.srt
 <details>
 <summary>在 CPU 上读取自带日语录音的时间戳</summary>
 
-在仓库根目录运行。每行依次输出文本单元、起止时间（秒）和对齐分数。标点的时长可能为零。示例使用原生 Nano 权重，MLT-Nano、Transformers 和 vLLM 使用各自的模型包。
+在仓库根目录运行。每行依次输出文本单元、起止时间（秒）和对齐分数。两个语音单元之间的句读标点对齐到前一个单元的结束时间，时长为零。若停顿后漏句，可[使用 `--vad` 分段转写](examples/README.md#speech-after-a-pause)。示例使用原生 Nano 权重，MLT-Nano、Transformers 和 vLLM 使用各自的模型包。
 
 ```python
 from funasr import AutoModel

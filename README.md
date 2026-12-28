@@ -174,7 +174,7 @@ python examples/quickstart.py --device cpu --output sample.srt
 <details>
 <summary>Read timestamps on CPU with the bundled Japanese recording</summary>
 
-Run from the repository root. Each row gives a token, its start and end in seconds, and an alignment score. Punctuation can have zero duration. This example uses the native Nano checkpoint. MLT-Nano, Transformers and vLLM use separate packages.
+Run from the repository root. Each row gives a token, its start and end in seconds, and an alignment score. Between spoken tokens, sentence punctuation has zero duration at the end of the preceding token. If speech goes missing after a pause, [try separate speech regions with `--vad`](examples/README.md#speech-after-a-pause). This example uses the native Nano checkpoint. MLT-Nano, Transformers and vLLM use separate packages.
 
 ```python
 from funasr import AutoModel
