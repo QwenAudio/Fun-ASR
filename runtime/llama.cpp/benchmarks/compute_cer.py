@@ -16,6 +16,20 @@ def normalize_zh(s):
 
 def edist(r, h):
     """Levenshtein distance using one row of the distance matrix."""
+    # Matching ends do not contribute to edit distance. Trim them before
+    # allocating the row, especially for long, nearly identical transcripts.
+    if len(r) < len(h):
+        r, h = h, r
+    start = 0
+    while start < len(h) and r[start] == h[start]:
+        start += 1
+    if start == len(h):
+        return len(r) - len(h)
+    end_r, end_h = len(r), len(h)
+    while end_h > start and r[end_r - 1] == h[end_h - 1]:
+        end_r -= 1
+        end_h -= 1
+    r, h = r[start:end_r], h[start:end_h]
     d = list(range(len(h) + 1))
     for i, ref_char in enumerate(r, 1):
         prev = d[0]
