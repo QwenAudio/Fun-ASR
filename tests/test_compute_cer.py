@@ -191,6 +191,7 @@ class ScoringCoverageTest(unittest.TestCase):
 
     def test_invalid_optional_timing_does_not_change_other_scores(self):
         for duration, runtime in (
+            (True, "1"), (False, "1"),
             (None, "1"), ("unknown", "1"), (0, "1"), ("NaN", "1"), ("inf", "1"),
             (4, "nan"), (4, "inf"), (4, "-0.1"),
         ):
