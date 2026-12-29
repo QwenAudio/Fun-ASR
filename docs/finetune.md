@@ -113,6 +113,7 @@ python decode.py \
 After decoding is completed, text inverse normalization needs to be applied to the annotations and recognition results, and then the WER should be calculated:
 
 ```
+python -m pip install -r requirements.txt
 python tools/whisper_mix_normalize.py data/val_text.txt data/val_norm.txt
 python tools/whisper_mix_normalize.py output.txt output_norm.txt
 compute-wer data/val_norm.txt output_norm.txt cer.txt
