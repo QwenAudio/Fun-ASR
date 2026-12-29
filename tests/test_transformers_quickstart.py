@@ -247,6 +247,24 @@ def test_phone_recording_and_video_in_script_and_notebook(tmp_path):
     assert path.read_bytes() == original
 
 
+@pytest.mark.skipif(
+    not (shutil.which("ffmpeg") and shutil.which("ffprobe")),
+    reason="requires FFmpeg and ffprobe",
+)
+@pytest.mark.parametrize("samples", [60 * 16000, 60 * 16000 + 16])
+def test_aac_presentation_duration(tmp_path, samples):
+    path = tmp_path / "minute.m4a"
+    subprocess.run([
+        "ffmpeg", "-nostdin", "-v", "error", "-n", "-f", "s16le", "-ar", "16000",
+        "-ac", "1", "-i", "pipe:0", "-c:a", "aac", str(path),
+    ], input=bytes(samples * 2), check=True)
+    if samples > 60 * 16000:
+        with pytest.raises(ValueError, match="60 seconds"):
+            native.load_audio(path)
+    else:
+        assert native.load_audio(path).shape == (samples,)
+
+
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="requires FFmpeg")
 def test_phone_recording_over_limit_is_rejected(tmp_path):
     path = tmp_path / "long.m4a"
