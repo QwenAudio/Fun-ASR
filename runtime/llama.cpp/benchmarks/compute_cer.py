@@ -110,13 +110,19 @@ def main():
         errors += edist(ref, hyp)
         characters += len(ref)
         if stem in times and "duration" in refs[stem]:
+            raw_duration = refs[stem]["duration"]
             try:
-                seconds = float(refs[stem]["duration"])
+                seconds = float(raw_duration)
             except (TypeError, ValueError, OverflowError):
                 skipped += 1
                 continue
             elapsed = times[stem]
-            if not math.isfinite(seconds) or seconds <= 0 or not math.isfinite(elapsed) or elapsed < 0:
+            # float(True) is 1.0, but a JSON boolean is not a duration.
+            if (
+                isinstance(raw_duration, bool)
+                or not math.isfinite(seconds) or seconds <= 0
+                or not math.isfinite(elapsed) or elapsed < 0
+            ):
                 skipped += 1
                 continue
             runtime += elapsed
