@@ -10,6 +10,21 @@ SCRIPT = Path(__file__).resolve().parents[1] / "runtime/llama.cpp/benchmarks/com
 
 
 class ComputeCerTest(unittest.TestCase):
+    def test_edits_between_common_prefixes_and_suffixes(self):
+        import runpy
+
+        distance = runpy.run_path(str(SCRIPT))["edist"]
+        for left, right, expected in [
+            ("前中后", "前后", 1),
+            ("前甲乙后", "前乙甲后", 2),
+            ("abcabc", "abc", 3),
+            ("aaaa", "aaaa", 0),
+            ("", "你好", 2),
+        ]:
+            with self.subTest(left=left, right=right):
+                self.assertEqual(distance(left, right), expected)
+                self.assertEqual(distance(right, left), expected)
+
     def test_reference_identifiers_match_hypothesis_files(self):
         cases = [
             ({"id": "0072"}, "0072"),
