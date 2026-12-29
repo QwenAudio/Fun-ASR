@@ -110,16 +110,27 @@ def group_segments_into_chunks(segments: list, max_duration: float) -> list[list
     current_chunk = []
     limit = Decimal(str(max_duration))
     chunk_deadline = None
+    chunk_end = None
+    group_deadline = None
 
     for seg in sorted_segs:
         seg_start = seg.get("start_time", 0)
         seg_end = seg.get("end_time", 0)
+        end = Decimal(str(seg_end))
 
-        if chunk_deadline is None or Decimal(str(seg_end)) > chunk_deadline:
+        # Keep overlapping segments together unless their span exceeds the limit.
+        if chunk_end is None or seg_start >= chunk_end or end > group_deadline:
+            group_start = len(current_chunk)
+            group_deadline = Decimal(str(seg_start)) + limit
+
+        if chunk_deadline is None or end > chunk_deadline:
             if current_chunk:
-                chunks.append(current_chunk)
-            current_chunk = []
-            chunk_deadline = Decimal(str(seg_start)) + limit
+                chunks.append(current_chunk[:group_start])
+                current_chunk = current_chunk[group_start:]
+                group_start = 0
+            chunk_deadline = group_deadline
+
+        chunk_end = max(chunk_end, seg_end) if current_chunk else seg_end
         current_chunk.append(seg)
 
     if current_chunk:
