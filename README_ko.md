@@ -38,6 +38,10 @@ print(result[0]["text"])
 
 [CPU에서 31개 언어의 SRT 자막 만들기](https://www.funasr.com/en/docs/command-line.html#multilingual-transcription-on-cpu)
 
+**[Windows 10/11 x64에서 오프라인 자막 만들기 (Python 불필요)](https://www.funasr.com/en/deploy/llama-cpp.html#windows-subtitles)**. 앱에는 **SenseVoiceSmall Q8**이 포함되어 있습니다. ZIP의 SHA-256을 확인하고 압축을 모두 푼 다음 `FunASR.exe`를 엽니다. WAV, MP3 또는 FLAC 파일 하나를 끌어다 놓고 **Save SRT…** 를 선택하세요.
+
+[Windows 명령줄에서 Fun-ASR Nano로 중국어·영어·일본어 MP3를 SRT로 변환하기](#windows-subtitles)
+
 <div align="center">
 <img src="images/funasr-v2.png">
 </div>
@@ -74,15 +78,22 @@ CPU/엣지 환경에서는 Fun-ASR-Nano를 llama.cpp / GGUF 런타임으로 단�
 
 <a id="windows-subtitles"></a>
 <details>
-<summary>Windows x64 · CPU로 내 MP3 파일에서 SRT 자막 만들기</summary>
+<summary>Fun-ASR Nano · Windows x64 명령줄에서 MP3를 SRT로 변환하기</summary>
 
 1. [FunASR v0.2.6 CPU 패키지](https://github.com/modelscope/FunASR/releases/download/runtime-llamacpp-v0.2.6/funasr-llamacpp-windows-x64.zip)를 빈 폴더에 압축 해제합니다. 패키지에 포함된 `llama-funasr-cli.exe`는 `--srt`를 지원합니다. 이 저장소의 소스로 빌드한 같은 이름의 프로그램은 이 옵션을 지원하지 않습니다.
 2. [인코더](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-GGUF/resolve/51dcf4922439c10e0c2e59bc99be8a343d2fe71f/funasr-encoder-f16.gguf), [Q4 디코더](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-GGUF/resolve/51dcf4922439c10e0c2e59bc99be8a343d2fe71f/qwen3-0.6b-q4km.gguf), [음성 구간 검출 모델](https://modelscope.cn/models/FunAudioLLM/fsmn-vad-GGUF/resolve/f04fc3013641c8d59c156e2cbf171c1ad596f74d/fsmn-vad.gguf)(총 약 955 MB)을 실행 파일과 같은 폴더에 저장합니다. 중국어, 영어 또는 일본어 MP3 파일도 `my recording.mp3`라는 이름으로 이 폴더에 복사합니다.
-3. 이 폴더에서 명령 프롬프트(`cmd.exe`)를 열고 아래 명령을 실행합니다. `meeting.srt`가 이미 있으면 변환을 건너뜁니다.
+3. 이 폴더에서 명령 프롬프트(`cmd.exe`)를 열고 아래 코드 전체를 붙여 넣으세요. 변환이 성공해야 `meeting.srt`가 저장됩니다. 같은 이름의 파일이 있으면 먼저 이름을 바꿔 두 파일을 모두 보관하세요. 변환에 실패하면 파일 이름을 확인하고 다시 실행하세요.
 
 ```bat
-if not exist "meeting.srt" (
-  .\llama-funasr-cli.exe --enc funasr-encoder-f16.gguf -m qwen3-0.6b-q4km.gguf --vad fsmn-vad.gguf -a "my recording.mp3" --srt > "meeting.srt"
+set "srt_tmp=meeting-%RANDOM%-%RANDOM%.tmp"
+if exist "meeting.srt" (
+  echo meeting.srt already exists.
+) else if not exist "%srt_tmp%" (
+  .\llama-funasr-cli.exe --enc funasr-encoder-f16.gguf -m qwen3-0.6b-q4km.gguf --vad fsmn-vad.gguf -a "my recording.mp3" --srt > "%srt_tmp%" && (
+    findstr /C:" --> " "%srt_tmp%" >nul && ren "%srt_tmp%" "meeting.srt"
+  )
+  if exist "%srt_tmp%" del "%srt_tmp%"
+  if not exist "meeting.srt" echo No subtitles saved.
 )
 ```
 

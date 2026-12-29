@@ -38,6 +38,10 @@ print(result[0]["text"])
 
 [Tạo phụ đề SRT cho 31 ngôn ngữ trên CPU](https://www.funasr.com/en/docs/command-line.html#multilingual-transcription-on-cpu)
 
+**[Tạo phụ đề ngoại tuyến trên Windows 10/11 x64, không cần Python](https://www.funasr.com/en/deploy/llama-cpp.html#windows-subtitles)**. Ứng dụng dùng **SenseVoiceSmall Q8** cho các bản ghi như tiếng Trung, tiếng Anh và tiếng Nhật. Với tiếng Việt, hãy dùng **MLT-Nano** ở trên. Kiểm tra SHA-256 của tệp ZIP, giải nén toàn bộ rồi mở `FunASR.exe`. Kéo một tệp WAV, MP3 hoặc FLAC vào cửa sổ và chọn **Save SRT…**.
+
+[Dùng Fun-ASR Nano để chuyển MP3 tiếng Trung, Anh hoặc Nhật sang SRT trên dòng lệnh Windows](#windows-subtitles)
+
 <div align="center">
 <img src="images/funasr-v2.png">
 </div>
@@ -206,15 +210,22 @@ hf download FunAudioLLM/fsmn-vad-GGUF --include "*.gguf" --local-dir ./gguf
 
 <a id="windows-subtitles"></a>
 <details>
-<summary>Windows x64 · Tạo phụ đề SRT từ tệp MP3 bằng CPU</summary>
+<summary>Fun-ASR Nano · Chuyển MP3 sang SRT trên dòng lệnh Windows x64</summary>
 
 1. Giải nén [gói CPU của FunASR v0.2.6](https://github.com/modelscope/FunASR/releases/download/runtime-llamacpp-v0.2.6/funasr-llamacpp-windows-x64.zip) vào một thư mục trống. Tệp `llama-funasr-cli.exe` trong gói hỗ trợ `--srt`. Chương trình cùng tên biên dịch từ mã nguồn của kho này chưa hỗ trợ tùy chọn đó.
 2. Lưu [bộ mã hóa](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-GGUF/resolve/51dcf4922439c10e0c2e59bc99be8a343d2fe71f/funasr-encoder-f16.gguf), [bộ giải mã Q4](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-GGUF/resolve/51dcf4922439c10e0c2e59bc99be8a343d2fe71f/qwen3-0.6b-q4km.gguf) và [mô hình phát hiện giọng nói](https://modelscope.cn/models/FunAudioLLM/fsmn-vad-GGUF/resolve/f04fc3013641c8d59c156e2cbf171c1ad596f74d/fsmn-vad.gguf) (tổng cộng khoảng 955 MB) vào thư mục chứa tệp thực thi. Sao chép bản ghi MP3 tiếng Trung, tiếng Anh hoặc tiếng Nhật vào đó với tên `my recording.mp3`.
-3. Mở Command Prompt (`cmd.exe`) trong thư mục này và chạy lệnh dưới đây. Nếu đã có tệp `meeting.srt`, lệnh sẽ bỏ qua bước tạo phụ đề.
+3. Mở Command Prompt (`cmd.exe`) trong thư mục này rồi dán toàn bộ khối lệnh sau. Tệp `meeting.srt` chỉ được lưu khi chép lời thành công. Nếu đã có tệp trùng tên, hãy đổi tên tệp cũ trước để giữ cả hai. Nếu gặp lỗi, hãy kiểm tra tên tệp và thử lại.
 
 ```bat
-if not exist "meeting.srt" (
-  .\llama-funasr-cli.exe --enc funasr-encoder-f16.gguf -m qwen3-0.6b-q4km.gguf --vad fsmn-vad.gguf -a "my recording.mp3" --srt > "meeting.srt"
+set "srt_tmp=meeting-%RANDOM%-%RANDOM%.tmp"
+if exist "meeting.srt" (
+  echo meeting.srt already exists.
+) else if not exist "%srt_tmp%" (
+  .\llama-funasr-cli.exe --enc funasr-encoder-f16.gguf -m qwen3-0.6b-q4km.gguf --vad fsmn-vad.gguf -a "my recording.mp3" --srt > "%srt_tmp%" && (
+    findstr /C:" --> " "%srt_tmp%" >nul && ren "%srt_tmp%" "meeting.srt"
+  )
+  if exist "%srt_tmp%" del "%srt_tmp%"
+  if not exist "meeting.srt" echo No subtitles saved.
 )
 ```
 
