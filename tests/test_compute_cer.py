@@ -1,4 +1,5 @@
 import json
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -10,6 +11,21 @@ SCRIPT = Path(__file__).resolve().parents[1] / "runtime/llama.cpp/benchmarks/com
 
 
 class ComputeCerTest(unittest.TestCase):
+    def test_benchmark_examples_write_text_directly(self):
+        readme = SCRIPT.with_name("README.md").read_text(encoding="utf-8")
+        for tool, decoder in (
+            ("sensevoice", "detok.py"),
+            ("paraformer", "detok_paraformer.py"),
+        ):
+            with self.subTest(tool=tool):
+                command = next(
+                    line for line in readme.splitlines() if f"llama-funasr-{tool} " in line
+                )
+                args = shlex.split(command)
+                self.assertNotIn("--ids", args)
+                self.assertEqual(args[-2:], [">", "$k.txt"])
+                self.assertNotIn(decoder, readme)
+
     def test_edits_between_common_prefixes_and_suffixes(self):
         import runpy
 
