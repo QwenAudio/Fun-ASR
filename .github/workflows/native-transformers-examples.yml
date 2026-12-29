@@ -38,3 +38,16 @@ jobs:
           tests/test_file_client_session.py tests/test_scp2jsonl.py
           tests/test_nano_ms_swift.py tests/test_nano_notebook.py
           tests/test_sdr_scoring.py tests/test_sdr_chunking.py
+
+  windows-subtitles:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check the Windows subtitle example without downloading models
+        run: python -I tests/test_windows_subtitles.py -v

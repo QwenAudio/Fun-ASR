@@ -36,7 +36,9 @@ For your own recording, replace the `clip` value with `"my recording.wav"`. Omit
 
 [Dictate into a desktop app with Handy](https://github.com/modelscope/FunASR/blob/main/docs/community_projects.md#handy) · Select **Fun-ASR Nano** for English, Mandarin or Japanese. For Cantonese, Korean or Arabic, choose **Fun-ASR Nano Multilingual**. No Python required.
 
-[Windows MP3 to SRT without Python](#windows-subtitles) · [Python subtitle export](examples/README.md#local-subtitles) · [31 languages to SRT on CPU](https://www.funasr.com/en/docs/command-line.html#multilingual-transcription-on-cpu)
+**[Windows 10/11 x64 · Offline subtitles without Python](https://www.funasr.com/en/deploy/llama-cpp.html#windows-subtitles)**. The app includes **SenseVoiceSmall Q8**. Verify the ZIP’s SHA-256, extract everything and open `FunASR.exe`. Drop in a WAV, MP3 or FLAC file and choose **Save SRT…**.
+
+[Fun-ASR Nano on Windows (MP3 to SRT)](#windows-subtitles) · [Python subtitle export](examples/README.md#local-subtitles) · [31 languages to SRT on CPU](https://www.funasr.com/en/docs/command-line.html#multilingual-transcription-on-cpu)
 
 <div align="center">
 <img src="images/funasr-v2.png">
@@ -211,15 +213,22 @@ After setup, rerun offline from the directory containing `nano-cpu`. Replace `sa
 
 <a id="windows-subtitles"></a>
 <details>
-<summary>Windows x64 · Turn your MP3 into SRT subtitles on CPU</summary>
+<summary>Fun-ASR Nano · MP3 to SRT from the Windows x64 command line</summary>
 
 1. Extract the [FunASR v0.2.6 CPU package](https://github.com/modelscope/FunASR/releases/download/runtime-llamacpp-v0.2.6/funasr-llamacpp-windows-x64.zip) into an empty folder. Its `llama-funasr-cli.exe` supports `--srt`. The CLI built from this repository does not.
 2. Save the [encoder](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-GGUF/resolve/51dcf4922439c10e0c2e59bc99be8a343d2fe71f/funasr-encoder-f16.gguf), [Q4 decoder](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-GGUF/resolve/51dcf4922439c10e0c2e59bc99be8a343d2fe71f/qwen3-0.6b-q4km.gguf) and [voice activity detector](https://modelscope.cn/models/FunAudioLLM/fsmn-vad-GGUF/resolve/f04fc3013641c8d59c156e2cbf171c1ad596f74d/fsmn-vad.gguf) (955 MB total) next to the executable. Copy your MP3 there as `my recording.mp3`.
-3. Open Command Prompt (`cmd.exe`) in that folder and run the command below. It skips transcription if `meeting.srt` already exists.
+3. Open Command Prompt (`cmd.exe`) in that folder and paste the entire block. It saves `meeting.srt` only after successful transcription. If the file already exists, rename it first to keep both versions. If transcription fails, check the filenames and try again.
 
 ```bat
-if not exist "meeting.srt" (
-  .\llama-funasr-cli.exe --enc funasr-encoder-f16.gguf -m qwen3-0.6b-q4km.gguf --vad fsmn-vad.gguf -a "my recording.mp3" --srt > "meeting.srt"
+set "srt_tmp=meeting-%RANDOM%-%RANDOM%.tmp"
+if exist "meeting.srt" (
+  echo meeting.srt already exists.
+) else if not exist "%srt_tmp%" (
+  .\llama-funasr-cli.exe --enc funasr-encoder-f16.gguf -m qwen3-0.6b-q4km.gguf --vad fsmn-vad.gguf -a "my recording.mp3" --srt > "%srt_tmp%" && (
+    findstr /C:" --> " "%srt_tmp%" >nul && ren "%srt_tmp%" "meeting.srt"
+  )
+  if exist "%srt_tmp%" del "%srt_tmp%"
+  if not exist "meeting.srt" echo No subtitles saved.
 )
 ```
 

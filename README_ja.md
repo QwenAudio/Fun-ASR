@@ -36,7 +36,9 @@ print(result[0]["text"])
 
 [Handy でデスクトップアプリに音声入力する](https://github.com/modelscope/FunASR/blob/main/docs/community_projects.md#handy) · 日本語には **Fun-ASR Nano** を選びます。Python は不要です。
 
-[Windows で MP3 を SRT に変換（Python 不要）](#windows-subtitles) · [Python で字幕を保存](examples/README.md#local-subtitles) · [CPU で 31 言語の SRT 字幕を作成](https://www.funasr.com/en/docs/command-line.html#multilingual-transcription-on-cpu)
+**[Windows 10/11 x64 でオフライン字幕を作成（Python 不要）](https://www.funasr.com/en/deploy/llama-cpp.html#windows-subtitles)**。アプリには **SenseVoiceSmall Q8** が含まれています。ZIP の SHA-256 を確認し、すべて展開して `FunASR.exe` を開きます。WAV、MP3 または FLAC ファイルを 1 つドロップし、**Save SRT…** を選びます。
+
+[Windows のコマンドラインで Fun-ASR Nano を使って MP3 を SRT に変換](#windows-subtitles) · [Python で字幕を保存](examples/README.md#local-subtitles) · [CPU で 31 言語の SRT 字幕を作成](https://www.funasr.com/en/docs/command-line.html#multilingual-transcription-on-cpu)
 
 <div align="center">
 <img src="images/funasr-v2.png">
@@ -74,15 +76,22 @@ CPU/エッジ端末では、Fun-ASR-Nano を llama.cpp / GGUF ランタイムで
 
 <a id="windows-subtitles"></a>
 <details>
-<summary>Windows x64 · CPU で手元の MP3 から SRT 字幕を作成</summary>
+<summary>Fun-ASR Nano · Windows x64 のコマンドラインで MP3 を SRT に変換</summary>
 
 1. [FunASR v0.2.6 の CPU 版](https://github.com/modelscope/FunASR/releases/download/runtime-llamacpp-v0.2.6/funasr-llamacpp-windows-x64.zip)を空のフォルダーに展開します。同梱の `llama-funasr-cli.exe` は `--srt` に対応しています。このリポジトリからビルドした同名のプログラムでは使えません。
 2. [エンコーダー](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-GGUF/resolve/51dcf4922439c10e0c2e59bc99be8a343d2fe71f/funasr-encoder-f16.gguf)、[Q4 デコーダー](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-GGUF/resolve/51dcf4922439c10e0c2e59bc99be8a343d2fe71f/qwen3-0.6b-q4km.gguf)、[音声区間検出モデル](https://modelscope.cn/models/FunAudioLLM/fsmn-vad-GGUF/resolve/f04fc3013641c8d59c156e2cbf171c1ad596f74d/fsmn-vad.gguf)（合計約 955 MB）を実行ファイルと同じフォルダーに保存します。手元の MP3 も `my recording.mp3` という名前でそこにコピーします。
-3. このフォルダーでコマンドプロンプト（`cmd.exe`）を開き、以下を実行します。`meeting.srt` がすでにある場合は文字起こしをスキップします。
+3. このフォルダーでコマンドプロンプト（`cmd.exe`）を開き、以下のブロック全体を貼り付けます。文字起こしが成功した場合のみ `meeting.srt` を保存します。同名のファイルがあるときは、先に名前を変更すると両方を残せます。失敗した場合はファイル名を確認して再実行してください。
 
 ```bat
-if not exist "meeting.srt" (
-  .\llama-funasr-cli.exe --enc funasr-encoder-f16.gguf -m qwen3-0.6b-q4km.gguf --vad fsmn-vad.gguf -a "my recording.mp3" --srt > "meeting.srt"
+set "srt_tmp=meeting-%RANDOM%-%RANDOM%.tmp"
+if exist "meeting.srt" (
+  echo meeting.srt already exists.
+) else if not exist "%srt_tmp%" (
+  .\llama-funasr-cli.exe --enc funasr-encoder-f16.gguf -m qwen3-0.6b-q4km.gguf --vad fsmn-vad.gguf -a "my recording.mp3" --srt > "%srt_tmp%" && (
+    findstr /C:" --> " "%srt_tmp%" >nul && ren "%srt_tmp%" "meeting.srt"
+  )
+  if exist "%srt_tmp%" del "%srt_tmp%"
+  if not exist "meeting.srt" echo No subtitles saved.
 )
 ```
 
