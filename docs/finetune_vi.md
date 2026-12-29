@@ -111,6 +111,7 @@ python decode.py \
 Sau khi giải mã xong, cần chuẩn hóa văn bản cho cả nhãn và kết quả nhận dạng, rồi tính WER:
 
 ```
+python -m pip install -r requirements.txt
 python tools/whisper_mix_normalize.py data/val_text.txt data/val_norm.txt
 python tools/whisper_mix_normalize.py output.txt output_norm.txt
 compute-wer data/val_norm.txt output_norm.txt cer.txt

@@ -38,6 +38,14 @@ def test_docs_use_quoted_current_funasr_install_commands():
     assert (ROOT / "examples/README.md").read_text().count('"funasr>=1.3.26"') == 2
 
 
+def test_finetune_guides_install_requirements_before_normalization():
+    for name in ("finetune.md", "finetune_zh.md", "finetune_vi.md"):
+        text = (ROOT / "docs" / name).read_text()
+        before, command, _ = text.partition("python tools/whisper_mix_normalize.py")
+        assert command, name
+        assert "pip install -r requirements.txt" in before, name
+
+
 def test_readmes_link_toolkit_and_deployment_paths():
     required = [
         "https://pypi.org/project/funasr/",

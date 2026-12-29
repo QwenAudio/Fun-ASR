@@ -113,6 +113,7 @@ python decode.py \
 解码结束后，需要对标注和识别结果做文本逆归一化，然后计算 WER：
 
 ```
+python -m pip install -r requirements.txt
 python tools/whisper_mix_normalize.py data/val_text.txt data/val_norm.txt
 python tools/whisper_mix_normalize.py output.txt output_norm.txt
 compute-wer data/val_norm.txt output_norm.txt cer.txt
