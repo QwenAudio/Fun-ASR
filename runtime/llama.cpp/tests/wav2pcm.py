@@ -27,7 +27,13 @@ def main():
         if (w.getframerate(), w.getnchannels(), w.getsampwidth()) != (16000, 1, 2):
             sys.exit("wav2pcm: expected 16 kHz mono s16 wav, got "
                      f"{w.getframerate()} Hz x {w.getnchannels()} ch x {w.getsampwidth()} B")
-        pcm = w.readframes(w.getnframes())
+        frames = w.getnframes()
+        pcm = w.readframes(frames)
+        if len(pcm) != frames * w.getsampwidth():
+            sys.exit("wav2pcm: truncated WAV data")
+
+    if not pcm:
+        return
 
     out = sys.stdout.buffer
     chunk = int(args.chunk_ms * 16) * 2 if args.chunk_ms > 0 else len(pcm)
