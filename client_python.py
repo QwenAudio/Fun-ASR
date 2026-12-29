@@ -200,6 +200,8 @@ async def run_file(args):
     if channels > 1:
         print(f"File has {channels} channels. Sending {selection}. "
               "Use --channel 1 or 2 to select one, or --channel mix for stereo.")
+    if not np.isfinite(audio).all():
+        raise SessionError("selected audio contains non-finite samples")
     if sr != SAMPLE_RATE:
         try:
             import librosa

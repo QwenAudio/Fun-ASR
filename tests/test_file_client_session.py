@@ -231,6 +231,23 @@ def test_channel_option_requires_a_file(client, monkeypatch, capsys):
     assert "--file" in capsys.readouterr().err.splitlines()[-1]
 
 
+@pytest.mark.parametrize("sample", [float("nan"), float("inf"), -float("inf")])
+def test_nonfinite_samples_stop_before_connecting(client, tmp_path, monkeypatch, sample):
+    import soundfile as sf
+    from types import SimpleNamespace
+
+    path = tmp_path / "float.wav"
+    sf.write(path, [0.0, sample, 0.5], 16000, subtype="FLOAT")
+
+    async def unexpected_connection(*args, **kwargs):
+        pytest.fail("invalid samples reached the WebSocket session")
+
+    monkeypatch.setattr(client, "stream_session", unexpected_connection)
+    args = SimpleNamespace(file=path, channel=None, ffmpeg=False)
+    with pytest.raises(client.SessionError, match="non-finite"):
+        asyncio.run(client.run_file(args))
+
+
 def test_empty_file_stops_before_connecting(tmp_path):
     path = tmp_path / "empty.wav"
     with wave.open(str(path), "wb") as f:
