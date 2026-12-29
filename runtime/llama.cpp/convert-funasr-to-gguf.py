@@ -5,11 +5,12 @@ Downloads a model checkpoint from Hugging Face (or ModelScope) and exports it to
 GGUF the C++ runtime can load — no manual `export_*.py` invocation, mirroring
 whisper.cpp's `convert` flow.
 
-    python convert-funasr-to-gguf.py sensevoice                 # -> sensevoice-small.gguf
-    python convert-funasr-to-gguf.py paraformer  --wtype f16    # -> paraformer-f16.gguf
     python convert-funasr-to-gguf.py fsmn-vad                   # -> fsmn-vad.gguf
     python convert-funasr-to-gguf.py nano-encoder --wtype f16   # -> funasr-encoder-f16.gguf
-    python convert-funasr-to-gguf.py sensevoice --src modelscope
+    python convert-funasr-to-gguf.py fsmn-vad --src modelscope
+
+Paraformer and SenseVoice require separate export scripts. For pre-converted
+weights, run `bash download-funasr-model.sh paraformer` or use `sensevoice`.
 
 Fun-ASR-Nano also needs the Qwen3-0.6B LLM GGUF (a standard llama.cpp conversion of the
 HF checkpoint) — see `--help` notes; this tool covers the audio encoder/adaptor half.
@@ -70,6 +71,7 @@ def main():
     a = ap.parse_args()
 
     hf_repo, ms_id, script_name, needs_mvn, stem = MODELS[a.model]
+    script = find_script(script_name)
     print(f"[1/3] downloading {a.model} from {a.src} "
           f"({ms_id if a.src=='modelscope' else hf_repo}) ...", flush=True)
     d = download(a.model, a.src)
@@ -82,7 +84,7 @@ def main():
     out = os.path.join(a.outdir, out)
     os.makedirs(a.outdir, exist_ok=True)
 
-    cmd = [sys.executable, find_script(script_name), "--model_pt", pt, "--out", out]
+    cmd = [sys.executable, script, "--model_pt", pt, "--out", out]
     if needs_mvn: cmd += ["--mvn", mvn]
     # export_vad_gguf.py has no --wtype flag (tiny model, always f32)
     if script_name != "export_vad_gguf.py": cmd += ["--wtype", a.wtype]
