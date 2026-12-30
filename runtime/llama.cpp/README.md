@@ -98,7 +98,16 @@ For longer recordings, use [FSMN-VAD](https://huggingface.co/FunAudioLLM/fsmn-va
 hf download FunAudioLLM/fsmn-vad-GGUF fsmn-vad.gguf --local-dir nano-cpu
 ```
 
-The [Nano GGUF repository](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF) also offers other decoder sizes. From a checkout of this repository, `bash runtime/llama.cpp/download-funasr-model.sh nano ./gguf` uses the Hugging Face CLI to fetch **all** Nano GGUF variants and the separate VAD model. To convert the encoder yourself, run `python convert-funasr-to-gguf.py nano-encoder --wtype f16` from `runtime/llama.cpp`.
+The [Nano GGUF repository](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF) also offers other decoder sizes. To get the encoder, one decoder and FSMN-VAD with the Hugging Face CLI, run this from the repository root.
+
+```bash
+bash runtime/llama.cpp/download-funasr-model.sh nano ./gguf q8_0
+llama-funasr-cli --enc ./gguf/funasr-encoder-f16.gguf -m ./gguf/qwen3-0.6b-q8_0.gguf --vad ./gguf/fsmn-vad.gguf -a runtime/llama.cpp/tests/sample.wav
+```
+
+Use the path to your executable if `llama-funasr-cli` is outside your PATH. For a smaller decoder, replace `q8_0` in both commands with `q4km` or `q5km`. Omitting the last download argument or passing `all` keeps the original behavior and fetches every precision.
+
+To convert the encoder yourself, run `python convert-funasr-to-gguf.py nano-encoder --wtype f16` from `runtime/llama.cpp`. This checkout also includes the FSMN-VAD exporter. For Paraformer or SenseVoice, use the [full FunASR runtime](https://github.com/modelscope/FunASR/tree/main/runtime/llama.cpp).
 
 ## Build (standalone, CI-friendly)
 ```bash
