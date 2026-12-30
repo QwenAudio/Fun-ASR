@@ -20,4 +20,5 @@ class ConvertToGgufTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 1)
         self.assertNotIn("downloading", result.stdout)
+        self.assertIn("modelscope/FunASR/tree/main/runtime/llama.cpp", result.stderr)
         self.assertIn("cannot find export_paraformer_gguf.py", result.stderr)

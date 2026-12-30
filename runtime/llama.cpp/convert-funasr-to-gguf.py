@@ -9,8 +9,10 @@ whisper.cpp's `convert` flow.
     python convert-funasr-to-gguf.py nano-encoder --wtype f16   # -> funasr-encoder-f16.gguf
     python convert-funasr-to-gguf.py fsmn-vad --src modelscope
 
-Paraformer and SenseVoice require separate export scripts. For pre-converted
-weights, run `bash download-funasr-model.sh paraformer` or use `sensevoice`.
+This checkout includes the Nano encoder and FSMN-VAD exporters. For Paraformer
+and SenseVoice, use https://github.com/modelscope/FunASR/tree/main/runtime/llama.cpp
+or get pre-converted weights with the Hugging Face CLI via
+`bash download-funasr-model.sh paraformer ./gguf f16` (or use `sensevoice`).
 
 Fun-ASR-Nano also needs the Qwen3-0.6B LLM GGUF (a standard llama.cpp conversion of the
 HF checkpoint) — see `--help` notes; this tool covers the audio encoder/adaptor half.
@@ -36,10 +38,11 @@ MODELS = {
 def find_script(name):
     """Locate an export_*.py relative to this file (works in every repo layout)."""
     here = os.path.dirname(os.path.abspath(__file__))
-    hits = glob.glob(os.path.join(here, "**", name), recursive=True)
-    if not hits:
-        sys.exit(f"error: cannot find {name} next to {here}")
-    return hits[0]
+    for path in glob.iglob(os.path.join(glob.escape(here), "**", name), recursive=True):
+        if os.path.isfile(path):
+            return path
+    sys.exit(f"error: cannot find {name} next to {here}. Run the converter from "
+             "https://github.com/modelscope/FunASR/tree/main/runtime/llama.cpp")
 
 def download(key, src):
     hf_repo, ms_id, _, _, _ = MODELS[key]

@@ -196,7 +196,7 @@ for item in result[0]["timestamps"]:
 Chạy Fun-ASR-Nano dưới dạng **một file thực thi duy nhất, độc lập** — giống [whisper.cpp](https://github.com/ggml-org/whisper.cpp) nhưng dành cho FunASR, với độ chính xác tiếng Trung cao. Tích hợp sẵn FSMN-VAD, không cần Python khi chạy.
 
 ```bash
-bash runtime/llama.cpp/download-funasr-model.sh nano ./gguf
+bash runtime/llama.cpp/download-funasr-model.sh nano ./gguf q8_0
 llama-funasr-cli --enc ./gguf/funasr-encoder-f16.gguf -m ./gguf/qwen3-0.6b-q8_0.gguf -a audio.wav --vad ./gguf/fsmn-vad.gguf
 ```
 
