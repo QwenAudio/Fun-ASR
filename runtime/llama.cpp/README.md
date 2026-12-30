@@ -109,6 +109,22 @@ Use the path to your executable if `llama-funasr-cli` is outside your PATH. For 
 
 To convert the encoder yourself, run `python convert-funasr-to-gguf.py nano-encoder --wtype f16` from `runtime/llama.cpp`. This checkout also includes the FSMN-VAD exporter. For Paraformer or SenseVoice, use the [full FunASR runtime](https://github.com/modelscope/FunASR/tree/main/runtime/llama.cpp).
 
+### Download from ModelScope
+
+For ModelScope, install the [ModelScope CLI](https://github.com/modelscope/modelscope)
+with `python -m pip install -U modelscope` and add `--hub modelscope` before
+the model name. This selects the same source for speech recognition and VAD.
+The files available on each hub can differ. Use Q8 or F16 for SenseVoice and
+Paraformer, and Q8_0 or Q4_K_M for Nano on ModelScope.
+
+```bash
+# From the Fun-ASR repository root
+bash runtime/llama.cpp/download-funasr-model.sh --hub modelscope nano ./gguf q8_0
+```
+
+国内用户可选用上面的 ModelScope 命令。同一次下载会取回编码器、Q8 解码器及 VAD。
+将转写命令中的三个模型路径指向 `./gguf` 即可。省略 `--hub` 仍使用 Hugging Face。
+
 ## Build (standalone, CI-friendly)
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Release      # fetches pinned llama.cpp; static, self-contained
