@@ -110,6 +110,51 @@ class TestSdrScoring(unittest.TestCase):
                     self.assertEqual(results["eval_params"]["frame_resolution_ms"], ms)
                     self.assertEqual(results["metrics"]["JER"], 50.0)
 
+    def test_jer_details_use_the_assignment_and_keep_missed_speakers(self):
+        sample = {
+            "id": "split",
+            "segments_ref": [
+                {"speaker_id": "B", "start_time": 2, "end_time": 4},
+                {"speaker_id": "A", "start_time": 0, "end_time": 2},
+                {"speaker_id": "C", "start_time": 4, "end_time": 5},
+            ],
+            "model_infer_result": "[X|2-3] second\n[Y|0-2] first",
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "test.jsonl"
+            output = Path(folder) / "test_resolved.json"
+            source.write_text(json.dumps(sample) + "\n", encoding="utf-8")
+            args = ["score_sdr.py", "--input", str(source), "--collar", "0", "0.25"]
+            with patch.object(sys, "argv", args):
+                main()
+            plain = json.loads(output.read_text(encoding="utf-8"))["results"]
+            with patch.object(sys, "argv", [*args, "--jer-details"]):
+                main()
+            rich = json.loads(output.read_text(encoding="utf-8"))["results"]
+            speakers = rich["eval_details"][0].pop("JER_speakers")
+            self.assertEqual(rich, plain)
+            self.assertEqual(speakers, [
+                {"reference": "A", "hypothesis": "Y", "JER": 0.0,
+                 "reference_frames": 200, "hypothesis_frames": 200, "intersection_frames": 200},
+                {"reference": "B", "hypothesis": "X", "JER": 50.0,
+                 "reference_frames": 200, "hypothesis_frames": 100, "intersection_frames": 100},
+                {"reference": "C", "hypothesis": None, "JER": 100.0,
+                 "reference_frames": 100, "hypothesis_frames": 0, "intersection_frames": 0},
+            ])
+
+    def test_jer_details_for_silence_and_nonoverlapping_speakers(self):
+        speech = {"speaker_id": "A", "start_time": 0, "end_time": 1}
+        later = {"speaker_id": "X", "start_time": 1, "end_time": 2}
+        cases = [{"segments_ref": [speech]}, {"segments_ref": [speech], "segments_hyp": [later]},
+                 {"segments_hyp": [later]}, {}]
+        details = score_all(cases, 0, 10, jer_details=True)["eval_details"]
+        for row in details[:2]:
+            self.assertEqual(row["JER_speakers"][0]["reference_frames"], 10)
+            self.assertIsNone(row["JER_speakers"][0]["hypothesis"])
+            self.assertEqual(row["JER_speakers"][0]["JER"], 100.0)
+        for row in details[2:]:
+            self.assertEqual(row["JER_speakers"], [])
+
     def test_invalid_resolution_fails_before_writing_outputs(self):
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "pred.jsonl"
