@@ -116,9 +116,12 @@ cmake --build build -j                          # -> build/bin/llama-funasr-*
 ```
 ## Quickstart
 
-**1. Build** (drop the examples into a llama.cpp checkout):
+**1. Build** with the same llama.cpp revision as the standalone build.
+Newer revisions can change the sampler API used by `funasr-cli`.
+
 ```bash
 git clone https://github.com/ggml-org/llama.cpp && cd llama.cpp
+git checkout 8086439a4cea94c71a5dfb8fe4ad1546aebd640f
 cp -r /path/to/runtime/llama.cpp/funasr-common examples/   # shared audio loader (miniaudio); each example CMake adds ../funasr-common
 cp -r /path/to/runtime/llama.cpp/funasr-cli examples/
 echo 'add_subdirectory(funasr-cli)' >> examples/CMakeLists.txt
