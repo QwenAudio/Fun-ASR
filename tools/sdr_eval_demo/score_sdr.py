@@ -240,19 +240,20 @@ def _activity_runs(ref_segs, hyp_segs, duration, frame_rate):
             matrix[index[begin]:index[end], speaker] = 1
         return matrix
 
-    return activity(ref, ref_ids), activity(hyp, hyp_ids), np.diff(edges)
+    return activity(ref, ref_ids), activity(hyp, hyp_ids), np.diff(edges), (ref_ids, hyp_ids)
 
 
 def compute_jer(ref_matrix: np.ndarray, sys_matrix: np.ndarray,
-                frame_counts: np.ndarray | None = None) -> dict:
-    """Score binary activity rows, optionally weighted by their run lengths."""
+                frame_counts: np.ndarray | None = None, *,
+                speaker_ids: tuple[list, list] | None = None) -> dict:
+    """Score binary activity rows and optionally explain the assignment by speaker."""
     n_ref = ref_matrix.shape[1] if ref_matrix.ndim == 2 else 0
     n_sys = sys_matrix.shape[1] if sys_matrix.ndim == 2 else 0
     if n_ref == 0 and n_sys == 0:
         return {"jer": 0.0}
     if n_ref == 0:
         return {"jer": 100.0}
-    if n_sys == 0:
+    if n_sys == 0 and speaker_ids is None:
         return {"jer": 100.0, "per_spk_jer": [100.0] * n_ref}
     ref = ref_matrix.astype(np.float64)
     hyp = sys_matrix.astype(np.float64)
@@ -272,8 +273,25 @@ def compute_jer(ref_matrix: np.ndarray, sys_matrix: np.ndarray,
     per_spk = np.ones(n_ref) * 100.0
     for r, s in zip(ri, si):
         per_spk[r] = jaccard_dist[r, s] * 100.0
-    return {"jer": round(float(per_spk.mean()), 2),
-            "per_spk_jer": per_spk.tolist()}
+    result = {"jer": round(float(per_spk.mean()), 2), "per_spk_jer": per_spk.tolist()}
+    if speaker_ids is not None:
+        ref_ids, hyp_ids = speaker_ids
+        # A zero-overlap assignment has the same cost as a miss. Avoid
+        # attributing the error to an arbitrary speaker in a tied assignment.
+        matches = {r: s for r, s in zip(ri, si) if intersect[r, s] > 0}
+        speakers = []
+        for r, speaker in enumerate(ref_ids):
+            s = matches.get(r)
+            speakers.append({
+                "reference": speaker,
+                "hypothesis": hyp_ids[s] if s is not None else None,
+                "reference_frames": int(ref_durs[r]),
+                "hypothesis_frames": int(sys_durs[s]) if s is not None else 0,
+                "intersection_frames": int(intersect[r, s]) if s is not None else 0,
+                "JER": float(per_spk[r]),
+            })
+        result["speakers"] = speakers
+    return result
 
 
 _CJK_PUNCT = "，。！？、；：""''（）《》【】…—·「」『』〈〉“”‘’"
@@ -575,7 +593,7 @@ def offset_segments(segments: list[dict], offset: float) -> list[dict]:
 
 
 def score_sample(sample: dict, frame_rate: float = DEFAULT_FRAME_RATE,
-                 collar: float = 0.0) -> dict:
+                 collar: float = 0.0, *, jer_details: bool = False) -> dict:
     chunk_range = sample.get("chunk_range")
     if chunk_range:
         time_offset = chunk_range[0]
@@ -600,18 +618,18 @@ def score_sample(sample: dict, frame_rate: float = DEFAULT_FRAME_RATE,
     max_end = max((s["end_time"] for s in all_segs), default=0.0)
     duration = max(chunk_dur, max_end)
 
-    ref_matrix, sys_matrix, counts = _activity_runs(ref_segs, hyp_segs, duration, frame_rate)
+    ref_matrix, sys_matrix, counts, ids = _activity_runs(ref_segs, hyp_segs, duration, frame_rate)
 
     return {
         "der": compute_der_microseg(ref_segs, hyp_segs, duration, collar=collar),
-        "jer": compute_jer(ref_matrix, sys_matrix, counts),
+        "jer": compute_jer(ref_matrix, sys_matrix, counts, speaker_ids=ids if jer_details else None),
         "n_ref_spk": ref_matrix.shape[1],
         "n_hyp_spk": sys_matrix.shape[1],
         "duration": duration,
     }
 
 
-def score_all(samples: list[dict], collar: float, frame_rate: float) -> dict:
+def score_all(samples: list[dict], collar: float, frame_rate: float, *, jer_details: bool = False) -> dict:
     ders = []
     jers = []
     all_spk_jers = []
@@ -619,7 +637,7 @@ def score_all(samples: list[dict], collar: float, frame_rate: float) -> dict:
     details = []
 
     for sample in samples:
-        m = score_sample(sample, frame_rate, collar)
+        m = score_sample(sample, frame_rate, collar, jer_details=jer_details)
         ders.append(m["der"]["der"])
         jers.append(m["jer"]["jer"])
         all_spk_jers.extend(m["jer"].get("per_spk_jer", []))
@@ -640,6 +658,8 @@ def score_all(samples: list[dict], collar: float, frame_rate: float) -> dict:
             "DER_spk_err": m["der"]["spk_err"],
             "JER": m["jer"]["jer"],
         })
+        if jer_details:
+            details[-1]["JER_speakers"] = m["jer"].get("speakers", [])
 
     n = len(samples)
     if n == 0:
@@ -787,6 +807,8 @@ def main():
                         help="Upper hypothesis/reference token ratio (default: 2.0)")
     parser.add_argument("--trunc-ratio", type=_nonnegative_float, default=0.5,
                         help="Lower hypothesis/reference token ratio (default: 0.5)")
+    parser.add_argument("--jer-details", action="store_true",
+                        help="Include speaker matches, frame counts and per-speaker JER in eval_details")
     parser.add_argument("--resolution", type=float, default=10.0,
                         help="JER frame resolution in milliseconds (default: 10)")
     parser.add_argument("--model-path", default="",
@@ -876,7 +898,7 @@ def main():
         collar_key = f"collar={collar}"
         print(f"\n[INFO] Scoring {collar_key} ...")
 
-        result = score_all(entries, collar, frame_rate)
+        result = score_all(entries, collar, frame_rate, jer_details=args.jer_details)
 
         result["metrics"].update(wm)
         for d, wd in zip(result["eval_details"], wer_all["details"], strict=True):

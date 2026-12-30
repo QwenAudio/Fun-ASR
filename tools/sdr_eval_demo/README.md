@@ -50,6 +50,26 @@ Chunk records retain `segments_ref` and `chunk_range` in **source-audio time**. 
 
 The scorer parses predictions into `segments_hyp` and adds the chunk start to their timestamps.
 
+## Inspect speaker matches
+
+To find which speaker contributes most to a chunk's Jaccard error, add
+`--jer-details` when scoring the predictions.
+
+```bash
+python3 score_sdr.py --input jsonls/example_in_chunked4min_modelInferResult.jsonl --jer-details
+```
+
+In the resolved JSON, `results.eval_details[i].JER_speakers` contains one
+entry per reference speaker. Each entry includes the reference ID, matched
+hypothesis ID, JER percentage, active frame counts for both speakers and
+their intersection. The union is the sum of the two active counts minus
+the intersection. For example, 200 reference frames with 100 predicted
+frames entirely inside them give 50% JER.
+
+A missed speaker or a pairing with no shared frames has a null hypothesis,
+zero matched hypothesis frames and 100% JER. A chunk without reference
+speakers has an empty list. The details are shared across all DER collars.
+
 ## Evaluation conventions
 
 - Chunking greedily groups complete segments up to 240 seconds; a single long segment can exceed this limit. This is audio chunking, not a train/test split.
