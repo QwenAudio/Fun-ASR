@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from tools.sdr_eval_demo import score_sdr
 from tools.sdr_eval_demo.score_sdr import levenshtein, main, score_all, segments_to_frames, tc_levenshtein, tokenize
 
 
@@ -49,6 +50,34 @@ class TestSdrScoring(unittest.TestCase):
             tc_levenshtein(["a"], ["a"], [(0, 1)], [(1, 2)]),
             {"errors": 2, "length": 1, "ins": 1, "del": 1, "sub": 0, "cor": 0},
         )
+
+    def test_jer_matches_dense_frames_for_overlapping_and_clipped_turns(self):
+        def turn(speaker, start, end):
+            return {"speaker_id": speaker, "start_time": start, "end_time": end}
+
+        ref = [turn("b", 0.12, 0.46), turn("a", -0.1, 0.29),
+               turn("a", 0.23, 0.58), turn("c", 0.584, 0.589)]
+        hyp = [turn("x", 0.05, 0.25), turn("y", 0.18, 0.477),
+               turn("x", 0.25, 0.57)]
+        for rate in (1, 10, 100, 1000):
+            with self.subTest(rate=rate):
+                dense_ref, _ = segments_to_frames(ref, 0.589, rate)
+                dense_hyp, _ = segments_to_frames(hyp, 0.589, rate)
+                expected = score_sdr.compute_jer(dense_ref, dense_hyp)
+                scores = score_sdr.score_sample(
+                    {"segments_ref": ref, "segments_hyp": hyp}, frame_rate=rate)
+                self.assertEqual(scores["jer"], expected)
+                self.assertEqual(scores["n_ref_spk"], 3)
+
+    def test_jer_uses_activity_changes_for_long_turns(self):
+        ref = {"speaker_id": "a", "start_time": 0, "end_time": 600}
+        hyp = {"speaker_id": "x", "start_time": 150, "end_time": 600}
+        sample = {"segments_ref": [ref], "segments_hyp": [hyp]}
+        with patch.object(score_sdr, "compute_jer", wraps=score_sdr.compute_jer) as score:
+            result = score_sdr.score_sample(sample, frame_rate=1000)
+        self.assertEqual(result["jer"]["per_spk_jer"], [25.0])
+        for matrix in score.call_args.args[:2]:
+            self.assertEqual(matrix.shape, (2, 1))
 
     def test_jer_keeps_a_single_frame_on_decimal_boundaries(self):
         for start, end, ms in ((0.57, 0.58, 10), (0.33, 0.36, 30)):

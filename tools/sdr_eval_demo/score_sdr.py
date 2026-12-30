@@ -191,8 +191,8 @@ def compute_der_microseg(ref_segs: list[dict], sys_segs: list[dict],
     }
 
 
-def segments_to_frames(segments: list[dict], duration: float,
-                       frame_rate: float = DEFAULT_FRAME_RATE) -> tuple[np.ndarray, list[str]]:
+def _frame_ranges(segments: list[dict], duration: float, frame_rate: float):
+    """Quantize once, retaining even speakers with no complete scored frames."""
     def frame_position(seconds: float) -> float:
         # Decimal timestamps can land just to either side of an exact frame.
         position = seconds * frame_rate
@@ -200,21 +200,52 @@ def segments_to_frames(segments: list[dict], duration: float,
         return nearest if abs(position - nearest) < 1e-9 else position
 
     n_frames = int(frame_position(duration))
-    if not segments:
-        return np.zeros((n_frames, 0), dtype=np.int8), []
     speaker_ids = sorted(set(seg["speaker_id"] for seg in segments))
     spk_to_idx = {spk: i for i, spk in enumerate(speaker_ids)}
-    matrix = np.zeros((n_frames, len(speaker_ids)), dtype=np.int8)
+    ranges = []
     for seg in segments:
         # Include frame starts in [start_time, end_time), clipped to the chunk.
         bi = max(0, math.ceil(frame_position(seg["start_time"])))
         ei = min(n_frames, math.ceil(frame_position(seg["end_time"])))
         if bi < ei:
-            matrix[bi:ei, spk_to_idx[seg["speaker_id"]]] = 1
+            ranges.append((bi, ei, spk_to_idx[seg["speaker_id"]]))
+    return n_frames, ranges, speaker_ids
+
+
+def segments_to_frames(segments: list[dict], duration: float,
+                       frame_rate: float = DEFAULT_FRAME_RATE) -> tuple[np.ndarray, list[str]]:
+    """Return the dense binary activity matrix for callers needing each frame."""
+    n_frames, ranges, speaker_ids = _frame_ranges(segments, duration, frame_rate)
+    matrix = np.zeros((n_frames, len(speaker_ids)), dtype=np.int8)
+    for bi, ei, speaker in ranges:
+        matrix[bi:ei, speaker] = 1
     return matrix, speaker_ids
 
 
-def compute_jer(ref_matrix: np.ndarray, sys_matrix: np.ndarray) -> dict:
+def _activity_runs(ref_segs, hyp_segs, duration, frame_rate):
+    """Share frame boundaries so activity is constant on both sides of each run."""
+    n_frames, ref, ref_ids = _frame_ranges(ref_segs, duration, frame_rate)
+    _, hyp, hyp_ids = _frame_ranges(hyp_segs, duration, frame_rate)
+    boundaries = {0, n_frames}
+    for ranges in (ref, hyp):
+        for begin, end, _ in ranges:
+            boundaries.update((begin, end))
+    edges = sorted(boundaries)
+    index = {frame: i for i, frame in enumerate(edges)}
+
+    def activity(ranges, speakers):
+        matrix = np.zeros((len(edges) - 1, len(speakers)), dtype=np.int8)
+        for begin, end, speaker in ranges:
+            # Overlapping turns from one speaker still count only once.
+            matrix[index[begin]:index[end], speaker] = 1
+        return matrix
+
+    return activity(ref, ref_ids), activity(hyp, hyp_ids), np.diff(edges)
+
+
+def compute_jer(ref_matrix: np.ndarray, sys_matrix: np.ndarray,
+                frame_counts: np.ndarray | None = None) -> dict:
+    """Score binary activity rows, optionally weighted by their run lengths."""
     n_ref = ref_matrix.shape[1] if ref_matrix.ndim == 2 else 0
     n_sys = sys_matrix.shape[1] if sys_matrix.ndim == 2 else 0
     if n_ref == 0 and n_sys == 0:
@@ -223,9 +254,16 @@ def compute_jer(ref_matrix: np.ndarray, sys_matrix: np.ndarray) -> dict:
         return {"jer": 100.0}
     if n_sys == 0:
         return {"jer": 100.0, "per_spk_jer": [100.0] * n_ref}
-    ref_durs = ref_matrix.sum(axis=0).astype(np.float64)
-    sys_durs = sys_matrix.sum(axis=0).astype(np.float64)
-    intersect = ref_matrix.T.astype(np.float64) @ sys_matrix.astype(np.float64)
+    ref = ref_matrix.astype(np.float64)
+    hyp = sys_matrix.astype(np.float64)
+    if frame_counts is None:
+        sys_durs = hyp.sum(axis=0)
+    else:
+        # Weight only one factor so the intersection counts each frame once.
+        ref *= frame_counts[:, None]
+        sys_durs = frame_counts @ hyp
+    ref_durs = ref.sum(axis=0)
+    intersect = ref.T @ hyp
     union = ref_durs[:, None] + sys_durs[None, :] - intersect
     with np.errstate(divide="ignore", invalid="ignore"):
         jaccard_dist = 1.0 - intersect / union
@@ -562,14 +600,13 @@ def score_sample(sample: dict, frame_rate: float = DEFAULT_FRAME_RATE,
     max_end = max((s["end_time"] for s in all_segs), default=0.0)
     duration = max(chunk_dur, max_end)
 
-    ref_matrix, ref_spks = segments_to_frames(ref_segs, duration, frame_rate)
-    sys_matrix, sys_spks = segments_to_frames(hyp_segs, duration, frame_rate)
+    ref_matrix, sys_matrix, counts = _activity_runs(ref_segs, hyp_segs, duration, frame_rate)
 
     return {
         "der": compute_der_microseg(ref_segs, hyp_segs, duration, collar=collar),
-        "jer": compute_jer(ref_matrix, sys_matrix),
-        "n_ref_spk": len(ref_spks),
-        "n_hyp_spk": len(sys_spks),
+        "jer": compute_jer(ref_matrix, sys_matrix, counts),
+        "n_ref_spk": ref_matrix.shape[1],
+        "n_hyp_spk": sys_matrix.shape[1],
         "duration": duration,
     }
 
