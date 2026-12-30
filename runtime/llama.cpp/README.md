@@ -145,19 +145,37 @@ cmake -B build -DGGML_NATIVE=ON -DLLAMA_CURL=OFF
 cmake --build build -j --target llama-funasr-cli
 ```
 
-**2. Convert weights to GGUF** (one-time; needs the checkpoint, e.g.
-`FunAudioLLM/Fun-ASR-Nano-2512`):
+**2. Convert weights to GGUF** (one-time). Stay in the llama.cpp checkout
+from step 1. Install its conversion requirements and set `model` to your
+local `FunAudioLLM/Fun-ASR-Nano-2512` snapshot. Its `Qwen3-0.6B` directory
+contains the configuration and tokenizer. Extract the decoder weights from
+`model.pt` into a new directory alongside copies of those files.
+
 ```bash
-# LLM half — Qwen3-0.6B is natively supported by llama.cpp
-python llama.cpp/convert_hf_to_gguf.py <model>/Qwen3-0.6B-vllm \
+model=/path/to/Fun-ASR-Nano-2512
+python - "$model" <<'PY'
+import shutil
+import sys
+from pathlib import Path
+
+import torch
+
+model = Path(sys.argv[1])
+state = torch.load(model / "model.pt", map_location="cpu", weights_only=True)
+decoder = {k.removeprefix("llm."): v for k, v in state.items() if k.startswith("llm.")}
+shutil.copytree(model / "Qwen3-0.6B", "nano-decoder")
+torch.save(decoder, "nano-decoder/pytorch_model.bin")
+PY
+python convert_hf_to_gguf.py nano-decoder \
     --outfile qwen3-0.6b-f32.gguf --outtype f32
+cmake --build build --target llama-quantize
 build/bin/llama-quantize qwen3-0.6b-f32.gguf qwen3-0.6b-q8_0.gguf Q8_0   # smaller, recommended
 
 # audio half — SenseVoice encoder + adaptor
-python runtime/llama.cpp/export_encoder_gguf.py \
-    --model_pt <model>/model.pt --out funasr-encoder.gguf              # f32, 935 MB
-python runtime/llama.cpp/export_encoder_gguf.py \
-    --model_pt <model>/model.pt --out funasr-encoder-f16.gguf --wtype f16   # 469 MB
+python /path/to/runtime/llama.cpp/export_encoder_gguf.py \
+    --model_pt "$model/model.pt" --out funasr-encoder.gguf              # f32, 935 MB
+python /path/to/runtime/llama.cpp/export_encoder_gguf.py \
+    --model_pt "$model/model.pt" --out funasr-encoder-f16.gguf --wtype f16   # 469 MB
 ```
 
 **3. Transcribe:**
