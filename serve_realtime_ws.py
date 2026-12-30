@@ -583,8 +583,23 @@ async def run_session_work(args, operation, *operation_args, **operation_kwargs)
         lock = asyncio.Lock()
         args._session_work_lock = lock
 
-    async with lock:
-        return await asyncio.to_thread(operation, *operation_args, **operation_kwargs)
+    # Cancellation can stop the handler, but cannot stop a running model call.
+    # Acquire before scheduling so a cancelled waiter never submits its work.
+    await lock.acquire()
+    try:
+        worker = asyncio.create_task(asyncio.to_thread(operation, *operation_args, **operation_kwargs))
+    except BaseException:
+        lock.release()
+        raise
+
+    def finished(task):
+        lock.release()
+        if not task.cancelled():
+            # Observe failures even if the handler has already gone away.
+            task.exception()
+
+    worker.add_done_callback(finished)
+    return await asyncio.shield(worker)
 
 
 async def handle_client(websocket, args):

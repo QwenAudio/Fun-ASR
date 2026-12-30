@@ -355,6 +355,67 @@ def test_speaker_history_and_identity_state_have_hard_limits(monkeypatch):
     ]
 
 
+@pytest.mark.parametrize("late_error", [False, True])
+def test_cancelled_session_cannot_release_a_running_worker(monkeypatch, late_error):
+    module = load_service_module(monkeypatch)
+
+    async def exercise():
+        args = types.SimpleNamespace()
+        loop = asyncio.get_running_loop()
+        entered = asyncio.Event()
+        release = threading.Event()
+        queued = Mock()
+        order = []
+
+        def decode():
+            loop.call_soon_threadsafe(entered.set)
+            if not release.wait(5):
+                raise TimeoutError("worker did not get released")
+            order.append("finished")
+            if late_error:
+                raise RuntimeError("disconnected during decode")
+
+        active = asyncio.create_task(module.run_session_work(args, decode))
+        try:
+            await asyncio.wait_for(entered.wait(), timeout=2)
+            active.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await asyncio.wait_for(active, timeout=1)
+            assert args._session_work_lock.locked()
+
+            waiting = asyncio.create_task(module.run_session_work(args, queued))
+            await asyncio.sleep(0)
+            waiting.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await waiting
+            next_session = asyncio.create_task(
+                module.run_session_work(args, order.append, "next")
+            )
+            await asyncio.sleep(0)
+            assert not next_session.done()
+        finally:
+            release.set()
+
+        await asyncio.wait_for(next_session, timeout=2)
+        assert order == ["finished", "next"]
+        queued.assert_not_called()
+        assert not args._session_work_lock.locked()
+
+    asyncio.run(exercise())
+
+
+def test_active_worker_error_reaches_the_handler_and_unlocks(monkeypatch):
+    module = load_service_module(monkeypatch)
+
+    async def exercise():
+        args = types.SimpleNamespace()
+        with pytest.raises(RuntimeError, match="model error"):
+            await module.run_session_work(args, Mock(side_effect=RuntimeError("model error")))
+        assert await module.run_session_work(args, str, 42) == "42"
+
+    asyncio.run(exercise())
+
+
 def test_handler_is_responsive_and_serializes_shared_model_work(monkeypatch):
     module = load_service_module(monkeypatch)
 
