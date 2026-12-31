@@ -2,6 +2,7 @@
 """Run Fun-ASR-Nano with VAD and CAM++ speaker labels."""
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -38,7 +39,16 @@ def parse_args() -> argparse.Namespace:
         "--speakers", type=int, choices=range(1, 16), metavar="N",
         help="Known speaker count (1-15). Omit to estimate automatically.",
     )
+    parser.add_argument(
+        "--turns-json", type=Path, metavar="FILE",
+        help="Save meeting-wide speaker turns in milliseconds to a new JSON file",
+    )
     args = parser.parse_args()
+    if args.turns_json:
+        path = args.turns_json.expanduser()
+        if path.exists() or path.is_symlink() or not path.parent.is_dir():
+            parser.error("--turns-json needs a new filename in an existing directory")
+        args.turns_json = path
     if args.audio is not None:
         args.audio = Path(args.audio).expanduser()
         if not args.audio.is_file():
@@ -75,19 +85,34 @@ def main() -> None:
     if not res:
         raise SystemExit("No transcription result returned.")
     segments = res[0].get("sentence_info")
-    if not segments:
-        if res[0].get("text", "").strip():
-            raise SystemExit("Speech was transcribed without speaker labels. Check the CAM++ setup.")
-        print("No speech detected.", file=sys.stderr)
-        return
-    if args.speakers is not None:
+    if not segments and res[0].get("text", "").strip():
+        raise SystemExit("Speech was transcribed without speaker labels. Check the CAM++ setup.")
+    if segments and args.speakers is not None:
         count = len({sent["spk"] for sent in segments})
         if count != args.speakers:
-            print(
+            warning = (
                 f"Speaker count mismatch (requested {args.speakers}, observed {count}). "
-                "Check the count and whether the recording has enough separate speech segments.",
-                file=sys.stderr,
+                "Check the count and whether the recording has enough separate speech segments."
             )
+            if args.turns_json:
+                raise SystemExit(
+                    f"{warning} No turns saved. You can pass a reviewed meeting "
+                    "timeline to align_speakers.py."
+                )
+            print(warning, file=sys.stderr)
+    if args.turns_json:
+        turns = [
+            {key: int(segment[key]) for key in ("start", "end", "spk")}
+            for segment in segments or []
+        ]
+        try:
+            with args.turns_json.open("x", encoding="utf-8") as output:
+                json.dump(turns, output, indent=2)
+        except OSError as error:
+            raise SystemExit(f"Cannot save speaker turns: {error}") from error
+    if not segments:
+        print("No speech detected.", file=sys.stderr)
+        return
     for sent in segments:
         print(
             f"Speaker {sent['spk']}: "

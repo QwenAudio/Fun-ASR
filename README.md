@@ -322,6 +322,7 @@ FSMN-VAD splits the recording, Fun-ASR-Nano transcribes it, and CAM++ assigns
 anonymous speaker labels. Each `start` and `end` pair marks a VAD segment in
 milliseconds. A speaker change within a segment can be missed.
 For a short two-person interview, try `--speakers 2` in the example script.
+For meetings split into requests, [align each response with one speaker timeline](examples/README.md#keep-speaker-labels-across-requests).
 
 ```python
 from funasr import AutoModel

@@ -6,6 +6,7 @@ import io
 import json
 import re
 import runpy
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -19,6 +20,7 @@ EXAMPLE_FILES = [
     Path("examples/quickstart.py"),
     Path("examples/direct_inference.py"),
     Path("examples/speaker_diarization.py"),
+    Path("examples/align_speakers.py"),
     Path("examples/vllm_batch.py"),
     Path("examples/streaming_sdk.py"),
 ]
@@ -315,6 +317,26 @@ class SpeakerDiarizationTests(unittest.TestCase):
         self.assertEqual(out.strip(), "Speaker 0: [90ms - 710ms] Hi.")
         self.assertIn("requested 2, observed 1", err)
 
+    def test_export_turns_without_transcripts_or_overwrites(self):
+        clip = {"sentence_info": [{"spk": 0, "start": 90, "end": 710, "sentence": "Hi."}]}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "turns.json"
+            out, _ = self.run_example(clip, "--turns-json", str(path))
+            self.assertEqual(out.strip(), "Speaker 0: [90ms - 710ms] Hi.")
+            with self.assertRaises(SystemExit):
+                self.run_example({"text": ""}, "--turns-json", str(path))
+            self.assertEqual(json.loads(path.read_text()), [{"spk": 0, "start": 90, "end": 710}])
+
+    def test_export_silence_and_count_mismatch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "turns.json"
+            clip = {"sentence_info": [{"spk": 0, "start": 90, "end": 710, "sentence": "Hi."}]}
+            with self.assertRaisesRegex(SystemExit, "Speaker count mismatch"):
+                self.run_example(clip, "--speakers", "2", "--turns-json", str(path))
+            self.assertFalse(path.exists())
+            self.run_example({"text": ""}, "--turns-json", str(path))
+            self.assertEqual(json.loads(path.read_text()), [])
+
     def test_invalid_speaker_count_fails_before_loading_funasr(self):
         for count in ("0", "-1", "1.5", "16"):
             with (
@@ -327,6 +349,90 @@ class SpeakerDiarizationTests(unittest.TestCase):
                     runpy.run_path(self.script, run_name="__main__")
                 self.assertEqual(caught.exception.code, 2)
                 self.assertIn("--speakers", stderr.getvalue())
+
+
+def meeting_turn(start, end, speaker):
+    return {"start": start, "end": end, "spk": speaker}
+
+
+def local_sentence(start, end):
+    return {"begin_time": start, "end_time": end, "text": "Hi!", "speaker_id": 0}
+
+
+class SpeakerAlignmentTests(unittest.TestCase):
+    script = ROOT / "examples" / "align_speakers.py"
+
+    def setUp(self):
+        self.align = runpy.run_path(str(self.script))["align_speakers"]
+
+    def test_request_local_speaker_zero_switches_people(self):
+        turns = [meeting_turn(240100, 241000, 3), meeting_turn(100, 1000, 0)]
+        response = {"sentences": [local_sentence(100, 1000)]}
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "part one.json"
+            path.write_text(json.dumps(response), encoding="utf-8")
+            timeline = Path(root) / "turns.json"
+            timeline.write_text(json.dumps(turns), encoding="utf-8")
+            output = subprocess.check_output([
+                sys.executable, "-IS", str(self.script), str(timeline),
+                "--chunk", "240000", str(path), "--chunk", "0", str(path),
+            ])
+        rows = json.loads(output)
+        self.assertEqual([row["speaker"] for row in rows], [0, 3])
+        self.assertEqual([row["start_ms"] for row in rows], [100, 240100])
+        self.assertEqual([row["end_ms"] for row in rows], [1000, 241000])
+        self.assertEqual([row["text"] for row in rows], ["Hi!", "Hi!"])
+
+    def test_word_uses_greatest_coverage_but_sentence_cannot_be_split(self):
+        # The duplicate first turn must not count twice.
+        turns = [meeting_turn(100, 300, 3), meeting_turn(100, 300, 3), meeting_turn(300, 600, 7)]
+        word = {"word": "你好", "start": 0.1, "end": 0.6}
+        rows = self.align(turns, [(0, {"words": [word]})])
+        self.assertEqual(rows, [{
+            "start_ms": 100, "end_ms": 600, "text": "你好",
+            "speaker": 7, "status": "assigned",
+        }])
+        rows = self.align(turns, [(0, {"sentences": [local_sentence(100, 600)]})])
+        self.assertIsNone(rows[0]["speaker"])
+        self.assertEqual(rows[0]["status"], "multiple_speakers")
+
+    def test_turn_boundaries_gaps_ties_and_simultaneous_speech(self):
+        turns = [meeting_turn(0, 100, 0), meeting_turn(100, 200, 1), meeting_turn(170, 180, 2)]
+        for start, end, status in [
+            (200, 300, "uncovered"),
+            (190, 300, "insufficient_coverage"),
+            (90, 110, "tie"),
+            (130, 200, "overlap"),
+        ]:
+            with self.subTest(status=status):
+                rows = self.align(turns, [(0, {"sentences": [local_sentence(start, end)]})])
+                self.assertEqual(rows[0]["status"], status)
+                self.assertIsNone(rows[0]["speaker"])
+        self.assertEqual(self.align(turns, [(0, {"sentences": []})]), [])
+        self.assertIsNone(self.align([], [(0, {"sentences": [local_sentence(0, 1)]})])[0]["speaker"])
+
+    def test_native_caption_times_use_milliseconds(self):
+        row = {"text": "Hello", "start": 100, "end": 250}
+        result = self.align([meeting_turn(600, 750, 2)], [(500, {"sentence_info": [row]})])
+        self.assertEqual(result[0]["speaker"], 2)
+        self.assertEqual(result[0]["start_ms"], 600)
+
+    def test_bad_input_is_not_silence(self):
+        for response in [
+            {"code": "AUDIO_DURATION_TOO_LONG"},
+            {"sentences": [local_sentence(1.5, 3)]},
+            {"sentences": [local_sentence(5, 5)]},
+            {"words": [{"word": "a", "end": 1}]},
+            {"words": [{"word": "a", "start": False, "end": 1}]},
+        ]:
+            with self.subTest(response=response), self.assertRaises(ValueError):
+                self.align([], [(0, response)])
+        with self.assertRaises(ValueError):
+            self.align([meeting_turn(10, 2, 1)], [])
+        with self.assertRaises(ValueError):
+            self.align([meeting_turn(0, 10, None)], [])
+        with self.assertRaises(ValueError):
+            self.align([], [(-1, {"words": []})])
 
 
 class NativeCaptionTests(unittest.TestCase):
