@@ -44,7 +44,7 @@ cd FunASR
 pip install -e .
 ```
 
-> This model repository does not vendor the service scripts used below. The runnable `demo_vllm.py`, `serve_vllm.py`, `serve_realtime_ws.py`, and clients are maintained in the [canonical FunASR example directory](https://github.com/modelscope/FunASR/tree/main/examples/industrial_data_pretraining/fun_asr_nano). Run the remaining shell commands from the FunASR clone created above.
+> This model repository does not vendor the service scripts used below. The runnable `demo_vllm.py`, `serve_vllm.py`, `serve_realtime_ws.py`, and clients are maintained in the [canonical FunASR example directory](https://github.com/modelscope/FunASR/tree/main/examples/industrial_data_pretraining/fun_asr_nano). Run each command from the root of the FunASR clone. Replace `audio.wav` with your recording.
 
 **Hardware**: GPU ≥ 8 GB VRAM, CUDA ≥ 11.8. 16 GB+ recommended.
 
@@ -240,16 +240,14 @@ results = engine.generate(
 ### Command Line
 
 ```bash
-cd examples/industrial_data_pretraining/fun_asr_nano
-
 # Single file
-python demo_vllm.py --input audio.wav --language 中文
+python examples/industrial_data_pretraining/fun_asr_nano/demo_vllm.py --input audio.wav --language 中文
 
 # Batch + multi-GPU
-python demo_vllm.py --input wav.scp --tensor-parallel-size 4 --batch-size 32
+python examples/industrial_data_pretraining/fun_asr_nano/demo_vllm.py --input wav.scp --tensor-parallel-size 4 --batch-size 32
 
 # With hotwords + save results
-python demo_vllm.py --input audio.wav --hotwords 张三 北京 --output results.jsonl
+python examples/industrial_data_pretraining/fun_asr_nano/demo_vllm.py --input audio.wav --hotwords 张三 北京 --output results.jsonl
 ```
 
 ---
@@ -489,6 +487,8 @@ import asyncio, websockets, json, numpy as np, soundfile as sf
 
 async def offline_ws(audio_path):
     audio, sr = sf.read(audio_path)
+    if audio.size == 0:
+        raise ValueError("The audio file contains no frames.")
     if sr != 16000 or audio.ndim != 1:
         raise ValueError("Convert the audio to 16 kHz mono before sending it.")
     pcm = (audio * 32768).astype(np.int16)
@@ -548,9 +548,11 @@ Client (microphone / audio stream)     serve_realtime_ws.py
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 python examples/industrial_data_pretraining/fun_asr_nano/serve_realtime_ws.py \
-    --port 10095 --language 中文 --hotword-file hotword_list \
+    --port 10095 --language 中文 \
     --ws-ping-interval 30 --ws-ping-timeout 120
 ```
+
+For custom hotwords, add `--hotword-file path/to/hotwords.txt` to the server command. Use one phrase per line.
 
 For long meetings or connections routed through Nginx/load balancers, tune the WebSocket keepalive settings to stay below the idle timeout enforced by the gateway:
 
@@ -603,12 +605,14 @@ Client              Server
 ### 6.4 Client Usage
 
 **Python CLI**:
+Keep the server running. In a second terminal at the FunASR root, choose a file or a microphone. Microphone input requires `pip install sounddevice` and PortAudio.
+
 ```bash
-python client_python.py --server ws://localhost:10095 --mic
-python client_python.py --server ws://localhost:10095 --file audio.wav
+python examples/industrial_data_pretraining/fun_asr_nano/client_python.py --server ws://localhost:10095 --file audio.wav
+python examples/industrial_data_pretraining/fun_asr_nano/client_python.py --server ws://localhost:10095 --mic
 ```
 
-**Browser**: Open `client_mic.html`
+**Browser**: Open `examples/industrial_data_pretraining/fun_asr_nano/client_mic.html`
 
 **Custom Python**:
 ```python
@@ -617,6 +621,8 @@ import asyncio, websockets, numpy as np, json
 async def stream(audio_path):
     import soundfile as sf
     audio, sr = sf.read(audio_path)
+    if audio.size == 0:
+        raise ValueError("The audio file contains no frames.")
     if sr != 16000 or audio.ndim != 1:
         raise ValueError("Convert the audio to 16 kHz mono before sending it.")
     pcm = (audio * 32768).astype(np.int16)
