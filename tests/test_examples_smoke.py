@@ -159,6 +159,10 @@ class RunnableExamplesSmokeTest(unittest.TestCase):
                         sf.write(wav, samples, 16000)
                         pcm = asyncio.run(namespace[name](wav))
                         self.assertEqual(pcm.tobytes(), samples.tobytes())
+                    with self.subTest(guide=guide.name, client=name, frames=0):
+                        sf.write(wav, samples[:0], 16000)
+                        with self.assertRaisesRegex(ValueError, "no frames"):
+                            asyncio.run(namespace[name](wav))
                     for rate, audio in ((8000, samples), (16000, np.column_stack([samples, samples]))):
                         with self.subTest(guide=guide.name, client=name, rate=rate):
                             sf.write(wav, audio, rate)
@@ -170,17 +174,21 @@ class RunnableExamplesSmokeTest(unittest.TestCase):
         required = [
             "git clone --depth 1 https://github.com/modelscope/FunASR.git",
             "https://github.com/modelscope/FunASR/tree/main/" + script_dir,
-            script_dir + "/serve_vllm.py",
-            script_dir + "/serve_realtime_ws.py",
+            f"python {script_dir}/demo_vllm.py",
+            f"python {script_dir}/serve_vllm.py",
+            f"python {script_dir}/serve_realtime_ws.py",
+            f"python {script_dir}/client_python.py",
+            f"`{script_dir}/client_mic.html`",
             'pip install "vllm>=0.12.0"',
         ]
-        for relpath in ("docs/vllm_guide.md", "docs/vllm_guide_zh.md"):
+        for relpath in ("docs/vllm_guide.md", "docs/vllm_guide_zh.md", "docs/vllm_guide_vi.md"):
             text = (ROOT / relpath).read_text(encoding="utf-8")
             for marker in required:
                 with self.subTest(guide=relpath, marker=marker):
                     self.assertIn(marker, text)
             self.assertNotIn("pip install vllm>=0.12.0", text)
-            self.assertLess(text.index("git clone --depth 1"), text.index(f"cd {script_dir}"))
+            self.assertNotIn(f"cd {script_dir}", text)
+            self.assertLess(text.index("git clone --depth 1"), text.index(f"python {script_dir}/"))
 
 
 class QuickstartInputTests(unittest.TestCase):

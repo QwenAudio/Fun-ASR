@@ -48,7 +48,7 @@ cd FunASR
 pip install -e .
 ```
 
-> Repository mô hình này không đóng gói kèm các script dịch vụ được dùng bên dưới. Các file chạy được `demo_vllm.py`, `serve_vllm.py`, `serve_realtime_ws.py` và các client được duy trì trong [thư mục ví dụ chính thức của FunASR](https://github.com/modelscope/FunASR/tree/main/examples/industrial_data_pretraining/fun_asr_nano). Hãy chạy các lệnh shell còn lại từ bản clone FunASR vừa tạo ở trên.
+> Repository mô hình này không đóng gói kèm các script dịch vụ được dùng bên dưới. Các file chạy được `demo_vllm.py`, `serve_vllm.py`, `serve_realtime_ws.py` và các client được duy trì trong [thư mục ví dụ chính thức của FunASR](https://github.com/modelscope/FunASR/tree/main/examples/industrial_data_pretraining/fun_asr_nano). Chạy các lệnh tiếp theo từ thư mục gốc của kho FunASR vừa tải về. Thay `audio.wav` bằng đường dẫn đến bản ghi của bạn.
 
 **Phần cứng**: GPU ≥ 8 GB VRAM, CUDA ≥ 11.8. Khuyến nghị 16 GB trở lên.
 
@@ -248,16 +248,14 @@ results = engine.generate(
 ### Dòng lệnh
 
 ```bash
-cd examples/industrial_data_pretraining/fun_asr_nano
-
 # Một file
-python demo_vllm.py --input audio.wav --language 中文
+python examples/industrial_data_pretraining/fun_asr_nano/demo_vllm.py --input audio.wav --language 中文
 
 # Theo lô + nhiều GPU
-python demo_vllm.py --input wav.scp --tensor-parallel-size 4 --batch-size 32
+python examples/industrial_data_pretraining/fun_asr_nano/demo_vllm.py --input wav.scp --tensor-parallel-size 4 --batch-size 32
 
 # Kèm hotword + lưu kết quả
-python demo_vllm.py --input audio.wav --hotwords 张三 北京 --output results.jsonl
+python examples/industrial_data_pretraining/fun_asr_nano/demo_vllm.py --input audio.wav --hotwords 张三 北京 --output results.jsonl
 ```
 
 ---
@@ -505,6 +503,8 @@ import asyncio, websockets, json, numpy as np, soundfile as sf
 
 async def offline_ws(audio_path):
     audio, sr = sf.read(audio_path)
+    if audio.size == 0:
+        raise ValueError("The audio file contains no frames.")
     if sr != 16000 or audio.ndim != 1:
         raise ValueError("Convert the audio to 16 kHz mono before sending it.")
     pcm = (audio * 32768).astype(np.int16)
@@ -568,9 +568,11 @@ Vòng lặp thời gian thực: VAD động (khối 60 ms); khi phát hiện đi
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 python examples/industrial_data_pretraining/fun_asr_nano/serve_realtime_ws.py \
-    --port 10095 --language 中文 --hotword-file hotword_list \
+    --port 10095 --language 中文 \
     --ws-ping-interval 30 --ws-ping-timeout 120
 ```
+
+Để dùng từ khóa riêng, thêm `--hotword-file path/to/hotwords.txt` vào lệnh khởi động máy chủ. Mỗi dòng trong tệp chứa một từ khóa.
 
 Với các cuộc họp dài hoặc kết nối đi qua Nginx/bộ cân bằng tải, hãy điều chỉnh các thiết lập keepalive của WebSocket để luôn thấp hơn thời gian chờ nhàn rỗi (idle timeout) mà gateway áp dụng:
 
@@ -623,12 +625,14 @@ Client              Server
 ### 6.4 Sử dụng client
 
 **Python CLI**:
+Giữ máy chủ chạy. Mở một cửa sổ dòng lệnh khác tại thư mục gốc của FunASR rồi chọn tệp hoặc micrô. Để dùng micrô, hãy chạy `pip install sounddevice` và đảm bảo hệ thống đã cài đặt PortAudio.
+
 ```bash
-python client_python.py --server ws://localhost:10095 --mic
-python client_python.py --server ws://localhost:10095 --file audio.wav
+python examples/industrial_data_pretraining/fun_asr_nano/client_python.py --server ws://localhost:10095 --file audio.wav
+python examples/industrial_data_pretraining/fun_asr_nano/client_python.py --server ws://localhost:10095 --mic
 ```
 
-**Trình duyệt**: Mở `client_mic.html`
+**Trình duyệt**: Mở `examples/industrial_data_pretraining/fun_asr_nano/client_mic.html`
 
 **Python tự viết**:
 ```python
@@ -637,6 +641,8 @@ import asyncio, websockets, numpy as np, json
 async def stream(audio_path):
     import soundfile as sf
     audio, sr = sf.read(audio_path)
+    if audio.size == 0:
+        raise ValueError("The audio file contains no frames.")
     if sr != 16000 or audio.ndim != 1:
         raise ValueError("Convert the audio to 16 kHz mono before sending it.")
     pcm = (audio * 32768).astype(np.int16)

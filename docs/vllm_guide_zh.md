@@ -44,7 +44,7 @@ cd FunASR
 pip install -e .
 ```
 
-> 当前模型仓库不内置下文使用的服务脚本。可运行的 `demo_vllm.py`、`serve_vllm.py`、`serve_realtime_ws.py` 与客户端统一维护在 [FunASR 主仓示例目录](https://github.com/modelscope/FunASR/tree/main/examples/industrial_data_pretraining/fun_asr_nano)。请在上面创建的 FunASR clone 中执行后续 shell 命令。
+> 当前模型仓库不内置下文使用的服务脚本。可运行的 `demo_vllm.py`、`serve_vllm.py`、`serve_realtime_ws.py` 与客户端统一维护在 [FunASR 主仓示例目录](https://github.com/modelscope/FunASR/tree/main/examples/industrial_data_pretraining/fun_asr_nano)。请在刚克隆的 FunASR 仓库根目录执行后续命令，把 `audio.wav` 替换为自己的录音路径。
 
 **硬件**：GPU ≥ 8GB VRAM，CUDA ≥ 11.8。推荐 16GB+。
 
@@ -241,16 +241,14 @@ results = engine.generate(
 ### 命令行
 
 ```bash
-cd examples/industrial_data_pretraining/fun_asr_nano
-
 # 单文件
-python demo_vllm.py --input audio.wav --language 中文
+python examples/industrial_data_pretraining/fun_asr_nano/demo_vllm.py --input audio.wav --language 中文
 
 # 批量 + 多卡
-python demo_vllm.py --input wav.scp --tensor-parallel-size 4 --batch-size 32
+python examples/industrial_data_pretraining/fun_asr_nano/demo_vllm.py --input wav.scp --tensor-parallel-size 4 --batch-size 32
 
 # 带热词 + 保存结果
-python demo_vllm.py --input audio.wav --hotwords 张三 北京 --output results.jsonl
+python examples/industrial_data_pretraining/fun_asr_nano/demo_vllm.py --input audio.wav --hotwords 张三 北京 --output results.jsonl
 ```
 
 ---
@@ -491,6 +489,8 @@ import asyncio, websockets, json, numpy as np, soundfile as sf
 
 async def offline_ws(audio_path):
     audio, sr = sf.read(audio_path)
+    if audio.size == 0:
+        raise ValueError("The audio file contains no frames.")
     if sr != 16000 or audio.ndim != 1:
         raise ValueError("Convert the audio to 16 kHz mono before sending it.")
     pcm = (audio * 32768).astype(np.int16)
@@ -550,9 +550,11 @@ asyncio.run(offline_ws("audio.wav"))
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 python examples/industrial_data_pretraining/fun_asr_nano/serve_realtime_ws.py \
-    --port 10095 --language 中文 --hotword-file 热词列表 \
+    --port 10095 --language 中文 \
     --ws-ping-interval 30 --ws-ping-timeout 120
 ```
+
+如需自定义热词，给服务启动命令加上 `--hotword-file path/to/hotwords.txt`，文件中每行一个热词。
 
 长时间会议、访谈或经过 Nginx/负载均衡访问时，请按网关的空闲回收时间调整 WebSocket 保活参数：
 
@@ -605,12 +607,14 @@ Client              Server
 ### 4.4 客户端调用
 
 **Python CLI**：
+保持服务运行，在另一个终端进入 FunASR 仓库根目录，选择文件或麦克风输入。使用麦克风需要运行 `pip install sounddevice`，并确保系统已安装 PortAudio。
+
 ```bash
-python client_python.py --server ws://localhost:10095 --mic
-python client_python.py --server ws://localhost:10095 --file audio.wav
+python examples/industrial_data_pretraining/fun_asr_nano/client_python.py --server ws://localhost:10095 --file audio.wav
+python examples/industrial_data_pretraining/fun_asr_nano/client_python.py --server ws://localhost:10095 --mic
 ```
 
-**浏览器**：打开 `client_mic.html`
+**浏览器**：打开 `examples/industrial_data_pretraining/fun_asr_nano/client_mic.html`
 
 **自定义 Python**：
 ```python
@@ -619,6 +623,8 @@ import asyncio, websockets, numpy as np, json
 async def stream(audio_path):
     import soundfile as sf
     audio, sr = sf.read(audio_path)
+    if audio.size == 0:
+        raise ValueError("The audio file contains no frames.")
     if sr != 16000 or audio.ndim != 1:
         raise ValueError("Convert the audio to 16 kHz mono before sending it.")
     pcm = (audio * 32768).astype(np.int16)
