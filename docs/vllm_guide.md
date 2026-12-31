@@ -489,6 +489,8 @@ import asyncio, websockets, json, numpy as np, soundfile as sf
 
 async def offline_ws(audio_path):
     audio, sr = sf.read(audio_path)
+    if sr != 16000 or audio.ndim != 1:
+        raise ValueError("Convert the audio to 16 kHz mono before sending it.")
     pcm = (audio * 32768).astype(np.int16)
 
     async with websockets.connect("ws://localhost:8899/ws") as ws:
@@ -615,6 +617,8 @@ import asyncio, websockets, numpy as np, json
 async def stream(audio_path):
     import soundfile as sf
     audio, sr = sf.read(audio_path)
+    if sr != 16000 or audio.ndim != 1:
+        raise ValueError("Convert the audio to 16 kHz mono before sending it.")
     pcm = (audio * 32768).astype(np.int16)
 
     async with websockets.connect("ws://localhost:10095") as ws:

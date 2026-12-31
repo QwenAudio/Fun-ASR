@@ -1,8 +1,10 @@
 import ast
+import asyncio
 import contextlib
 import hashlib
 import io
 import json
+import re
 import runpy
 import sys
 import tempfile
@@ -135,6 +137,33 @@ class RunnableExamplesSmokeTest(unittest.TestCase):
             for link in required_links:
                 with self.subTest(readme=readme_path, link=link):
                     self.assertIn(link, readme)
+
+    def test_vllm_websocket_audio_format(self):
+        import numpy as np
+        import soundfile as sf
+
+        samples = np.array([-32768, 0, 32767], dtype=np.int16)
+        with tempfile.TemporaryDirectory() as folder:
+            wav = Path(folder) / "audio.wav"
+            for suffix in ("", "_zh", "_vi"):
+                guide = ROOT / "docs" / f"vllm_guide{suffix}.md"
+                blocks = re.findall(r"```python\n(.*?)\n```", guide.read_text(encoding="utf-8"), re.S)
+                for name in ("offline_ws", "stream"):
+                    block, = [b for b in blocks if f"async def {name}(" in b]
+                    # Run the documented audio preparation without opening a socket.
+                    prepare, boundary, _ = block.partition("    async with websockets.connect")
+                    self.assertTrue(boundary)
+                    namespace = {}
+                    exec(prepare + "    return pcm", namespace)
+                    with self.subTest(guide=guide.name, client=name):
+                        sf.write(wav, samples, 16000)
+                        pcm = asyncio.run(namespace[name](wav))
+                        self.assertEqual(pcm.tobytes(), samples.tobytes())
+                    for rate, audio in ((8000, samples), (16000, np.column_stack([samples, samples]))):
+                        with self.subTest(guide=guide.name, client=name, rate=rate):
+                            sf.write(wav, audio, rate)
+                            with self.assertRaisesRegex(ValueError, "16 kHz mono"):
+                                asyncio.run(namespace[name](wav))
 
     def test_vllm_guides_clone_canonical_service_scripts_before_use(self):
         script_dir = "examples/industrial_data_pretraining/fun_asr_nano"
