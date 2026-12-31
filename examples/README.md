@@ -46,8 +46,8 @@ environment. Install the base requirements for these scripts only:
 pip install -r requirements.txt
 ```
 
-Run commands from the repository root. Each script defaults to the bundled
-`example/zh.mp3` audio inside the downloaded model and accepts a custom audio
+Run commands from the repository root. The inference scripts default to the bundled
+`example/zh.mp3` audio inside the downloaded model and accept a custom audio
 path when you want to test your own file.
 
 ## Quickstart with `funasr.AutoModel`
@@ -209,6 +209,56 @@ segment can be missed. This mode needs no separate punctuation model.
 A silent file prints `No speech detected.` and exits normally.
 If an older toolkit logs `Missing punc_model` despite printing speaker labels,
 upgrade FunASR with `python -m pip install -U funasr`.
+
+### Keep speaker labels across requests
+
+Each request can call a different person `Speaker 0`. Use one speaker timeline
+for the entire meeting, then match each saved response by time. This does not
+require sending the recording to a service again.
+
+1. Run the speaker example once on the **original, uncut** recording. Use the
+   toolkit setup above. For English meetings, add `--language 英文`. Add
+   `--speakers 2` only if you know there are two voices.
+
+   ```bash
+   python examples/speaker_diarization.py meeting.wav --device cpu --turns-json turns.json
+   ```
+
+   Check the printed speaker changes. Silence produces an empty list.
+   If the detected count differs from the count you supplied, no file is
+   written. You can use turns from another full-recording diarizer or a
+   reviewed timeline such as `[{"start":100,"end":900,"spk":0},{"start":240100,"end":240900,"spk":1}]`.
+   Times are integer milliseconds from the start of the meeting.
+
+2. Pass each file with its **actual** start offset in milliseconds. For two
+   requests cut at four minutes, run this from the repository root.
+
+   ```bash
+   python examples/align_speakers.py turns.json \
+     --chunk 0 first.json --chunk 240000 second.json > aligned.json
+   ```
+
+   The alignment step uses only the Python standard library. For
+   [Qwen-Audio-4-ASR with diarization](https://www.alibabacloud.com/help/en/model-studio/qwen-audio-asr-http-api),
+   use the original response JSON. For example, both files could contain
+   `{"sentences":[{"begin_time":100,"end_time":900,"text":"Hi","speaker_id":0}]}`.
+   With the timeline above, the first sentence belongs to speaker 0 and
+   the second to speaker 1. The script ignores request-local IDs.
+
+The script accepts top-level `sentences` in milliseconds, `sentence_info` from
+`quickstart.py --output clip.json` in milliseconds, or timed `words` in seconds
+such as `{"words":[{"word":"Hi","start":0.1,"end":0.9}]}`. Use offset 0 for
+times already relative to the whole meeting. Remove duplicated content from
+overlapping chunks first.
+
+Each result has absolute `start_ms`, `end_ms`, `text`, `speaker` and `status`.
+A word goes to the speaker covering the most time. A sentence spanning
+different speakers stays unresolved because sentence times cannot locate a
+speaker change inside the text. Review rows with `speaker: null` for gaps,
+ties, simultaneous speech or multiple speakers. Coverage is insufficient
+when unlabeled time equals or exceeds the winning speaker’s duration.
+Accuracy depends on the supplied turns. A missed change or overlap inside
+one VAD segment cannot be recovered by matching timestamps.
 
 ## vLLM offline batch inference
 

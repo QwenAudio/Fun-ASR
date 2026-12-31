@@ -198,6 +198,7 @@ pip install -r requirements.txt
   > 如果缺少 `timestamps`，请将新版下载到新目录并使用当前仓库的 `model.py`。旧版本 [`272c57b82523ada6fd87095e955f8e29100979ab`](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512/tree/272c57b82523ada6fd87095e955f8e29100979ab)（SHA-256 为 `55ae0d2fee369f0f11cce0795f6927934ad17cf11b278a7e56a51272074160bb`）仅支持转写。 [#70](https://github.com/QwenAudio/Fun-ASR/issues/70) · [FunASR #3496](https://github.com/modelscope/FunASR/issues/3496)
 - [ ] checkpoint 原生说话人分离
   > Fun-ASR-Nano 和 Fun-ASR-MLT-Nano 本身不输出说话人标签。用 [FSMN-VAD 和 CAM++ 示例](examples/README.md#speaker-diarization) 可在 CPU 或 GPU 上为每个语音段标注匿名说话人。已知是双人短访谈时，可给脚本加 `--speakers 2`。同一语音段内的说话人切换仍可能漏掉。
+  > 长会议分段转写时，各段的“说话人 0”可能指不同的人。用[整场会议的说话人时间线](examples/README.md#keep-speaker-labels-across-requests)对齐保存的转写结果，重叠或无法归属的句子会保留原文并标记为待复核。
   > 如需一次完成转写、时间戳和匿名说话人标签，可使用第三方 OpenMOSS 的 [MOSS-Transcribe-Diarize 部署指南](https://www.funasr.com/deploy/moss-transcribe-diarize.html)。它是独立模型，不是 Fun-ASR-Nano checkpoint 的原生能力。
 - [x] 支持模型训练
 
