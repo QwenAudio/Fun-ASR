@@ -1,4 +1,5 @@
 """Offline contract tests; speech quality is verified separately on real audio."""
+import contextlib
 import importlib.util
 import ast
 import json
@@ -309,3 +310,64 @@ def test_cli_defaults_to_pinned_sample(argv, monkeypatch):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_split_respects_internal_pauses_and_keeps_context():
+    frame = native.SAMPLE_RATE // 50
+    voice = np.full(frame, 0.05, dtype=np.float32)
+    # Exactly 100 quiet frames separate these islands, with a partial final frame.
+    clip = np.concatenate([voice, np.zeros(100 * frame), voice[:1]])
+    assert native.speech_ranges(clip) == [(0, 16 * frame), (86 * frame, len(clip))]
+    short_gap = np.concatenate([voice, np.zeros(99 * frame), voice, np.zeros(120 * frame)])
+    assert native.speech_ranges(short_gap) == [(0, len(short_gap))]
+    assert native.speech_ranges(np.zeros(16000)) == []
+
+
+def test_split_quiet_clip_never_invokes_the_decoder():
+    result = native.transcribe_segments(np.zeros(16000), "en", Mock(side_effect=AssertionError))
+    assert result == {"text": "", "reached_eos": False, "segments": []}
+
+
+@pytest.mark.parametrize("second, eos", [("two", True), ("", True), ("two", False)])
+def test_split_cli_preserves_file_order_and_checks_each_part(second, eos, monkeypatch, capsys):
+    first = np.r_[np.ones(16000), np.zeros(32000), -np.ones(16000)]
+    last = np.full(16000, 0.1)
+    monkeypatch.setattr(native, "load_audio", Mock(side_effect=[first, last]))
+    torch = Mock()
+    torch.inference_mode.return_value = contextlib.nullcontext()
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    transformers = Mock(__version__="test")
+    torch.__version__ = "test"
+    monkeypatch.setitem(sys.modules, "transformers", transformers)
+    processor = transformers.AutoProcessor.from_pretrained.return_value
+    request = processor.apply_transcription_request
+    request.return_value.to.return_value = Batch(input_ids=np.zeros((1, 1)))
+    processor.batch_decode.side_effect = [["one"], [second], ["三"]]
+    model = transformers.AutoModelForSpeechSeq2Seq.from_pretrained.return_value.to.return_value.eval.return_value
+    model.generation_config.eos_token_id = [2, 3]
+    model.parameters.return_value = iter([Mock(device="cpu")])
+    model.generate.side_effect = [np.array([[0, end]]) for end in (2, 3 if eos else 4, 3)]
+    argv = ["a.wav", "b.wav", "--language", "en", "zh", "--keywords", "AC/DC",
+            "--split-on-silence", "--prompt", "Interview"]
+    if second and eos:
+        native.main(argv)
+    else:
+        with pytest.raises(SystemExit, match="Incomplete generation"):
+            native.main(argv)
+    a, b = json.loads(capsys.readouterr().out)["results"]
+    assert (a["file"], b["file"]) == ("a.wav", "b.wav")
+    assert a["text"] == "one\n" + second and b["text"] == "三"
+    assert a["reached_eos"] is eos
+    assert [(s["start_seconds"], s["end_seconds"]) for s in a["segments"]] == [(0, 1.3), (2.7, 4)]
+    calls = [call.kwargs for call in request.call_args_list]
+    assert [call["language"] for call in calls] == [["en"], ["en"], ["zh"]]
+    assert all(call["keywords"] == ["AC/DC"] and call["prompt"] == "Interview" for call in calls)
+    np.testing.assert_array_equal(calls[0]["audio"][0], first[:20800])
+    np.testing.assert_array_equal(calls[1]["audio"][0], first[43200:])
+    np.testing.assert_array_equal(calls[2]["audio"][0], last)
+
+
+class Batch(dict):
+    @property
+    def input_ids(self):
+        return self["input_ids"]

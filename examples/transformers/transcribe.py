@@ -113,12 +113,47 @@ def looks_like_audio_path(keyword, *, has_files=False):
     return "/" in keyword or "\\" in keyword or audio_suffix
 
 
+def speech_ranges(audio):
+    """Return half-open sample ranges separated by at least two quiet seconds."""
+    frame = SAMPLE_RATE // 50  # 20 ms
+    starts = np.arange(0, len(audio), frame)
+    power = np.add.reduceat(np.square(audio, dtype=np.float64), starts)
+    rms = np.sqrt(power / np.minimum(frame, len(audio) - starts))
+    active = np.flatnonzero(rms >= 10 ** (-45 / 20))
+    if not active.size:
+        return []
+    cuts = np.flatnonzero(np.diff(active) - 1 >= 2 * SAMPLE_RATE // frame) + 1
+    if not cuts.size:
+        return [(0, len(audio))]
+    pad = 3 * SAMPLE_RATE // 10  # 300 ms of context on each side
+    return [
+        (max(0, int(group[0]) * frame - pad),
+         min(len(audio), (int(group[-1]) + 1) * frame + pad))
+        for group in np.split(active, cuts)
+    ]
+
+
+def transcribe_segments(audio, language, decode):
+    """Decode each group separately and retain its position in the input."""
+    segments = []
+    for start, end in speech_ranges(audio):
+        result, = decode([audio[start:end]], [language])
+        segments.append({"start_seconds": start / SAMPLE_RATE, "end_seconds": end / SAMPLE_RATE, **result})
+    return {
+        "text": "\n".join(item["text"] for item in segments),
+        "reached_eos": bool(segments) and all(item["reached_eos"] for item in segments),
+        "segments": segments,
+    }
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("audio", nargs="*", type=Path, help="Local audio files; default: pinned official English sample")
     parser.add_argument("--language", nargs="+", default=["en"], choices=["zh", "en", "ja"])
     parser.add_argument("--keywords", nargs="*", default=None)
     parser.add_argument("--prompt", default=None)
+    parser.add_argument("--split-on-silence", action="store_true",
+                        help="Decode parts separated by at least two quiet seconds independently")
     parser.add_argument("--max-new-tokens", type=int, default=256)
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
     parser.add_argument("--dtype", choices=["float32", "bfloat16"], default="float32")
@@ -162,25 +197,36 @@ def main(argv=None):
         MODEL_ID, revision=REVISION, trust_remote_code=False, token=False,
         dtype=getattr(torch, args.dtype),
     ).to(args.device).eval()
-    inputs = processor.apply_transcription_request(
-        audio=audio, language=languages, keywords=args.keywords, prompt=args.prompt,
-        processor_kwargs={"return_tensors": "pt", "audio_kwargs": {"sampling_rate": SAMPLE_RATE},
-                          "text_kwargs": {"padding": True}},
-    ).to(args.device)
-    with torch.inference_mode():
-        generated = model.generate(**inputs, max_new_tokens=args.max_new_tokens, do_sample=False)
-    new_tokens = generated[:, inputs.input_ids.shape[1]:]
-    texts = processor.batch_decode(new_tokens, skip_special_tokens=True)
-    eos = model.generation_config.eos_token_id
-    eos_ids = eos if isinstance(eos, list) else [eos]
-    results = []
-    for path, language, text, tokens in zip(args.audio, languages, texts, new_tokens.tolist()):
-        results.append({"file": str(path), "language": language, "text": text,
-                        "reached_eos": any(token in eos_ids for token in tokens)})
+
+    def decode(audio, languages):
+        inputs = processor.apply_transcription_request(
+            audio=audio, language=languages, keywords=args.keywords, prompt=args.prompt,
+            processor_kwargs={"return_tensors": "pt", "audio_kwargs": {"sampling_rate": SAMPLE_RATE},
+                              "text_kwargs": {"padding": True}},
+        ).to(args.device)
+        with torch.inference_mode():
+            generated = model.generate(**inputs, max_new_tokens=args.max_new_tokens, do_sample=False)
+        new_tokens = generated[:, inputs.input_ids.shape[1]:]
+        texts = processor.batch_decode(new_tokens, skip_special_tokens=True)
+        eos = model.generation_config.eos_token_id
+        eos_ids = eos if isinstance(eos, list) else [eos]
+        return [
+            {"text": text, "reached_eos": any(token in eos_ids for token in tokens)}
+            for text, tokens in zip(texts, new_tokens.tolist())
+        ]
+
+    if args.split_on_silence:
+        transcripts = [transcribe_segments(item, lang, decode) for item, lang in zip(audio, languages)]
+    else:
+        transcripts = decode(audio, languages)
+    results = [{"file": str(path), "language": lang, **transcript}
+               for path, lang, transcript in zip(args.audio, languages, transcripts)]
     print(json.dumps({"model": MODEL_ID, "revision": REVISION, "transformers": transformers.__version__,
                       "torch": torch.__version__, "device": str(next(model.parameters()).device),
                       "dtype": str(model.dtype), "results": results}, ensure_ascii=False, indent=2))
-    if not all(row["reached_eos"] and row["text"].strip() for row in results):
+    if not all(row["reached_eos"] and row["text"].strip() for row in results) or any(
+        not part["text"].strip() for row in results for part in row.get("segments", [])
+    ):
         raise SystemExit("Incomplete generation: inspect empty text or missing EOS; do not treat this as a complete transcript")
 
 
