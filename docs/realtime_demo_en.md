@@ -223,8 +223,9 @@ code in the browser or terminal. Compare it with the server's
 not the uploaded audio. A normal close (1000) can still leave an unfinished
 transcript. A close frame without a code gives 1005. Without a close frame
 you may see 1006. Neither identifies the cause. This server sends 1011 if
-the session handler fails. Leave private audio, URLs and transcripts out
-of bug reports.
+the session handler fails. If the same log line includes `keepalive_timeout=true`,
+the server timed out waiting for a pong. The client may receive 1011 while
+the server logs 1006. Leave private audio, URLs and transcripts out of bug reports.
 
 Check which server you launched. The [script in this repository](../serve_realtime_ws.py)
 enables speaker tracking by default. For a comparison, restart it with

@@ -416,6 +416,37 @@ def test_active_worker_error_reaches_the_handler_and_unlocks(monkeypatch):
     asyncio.run(exercise())
 
 
+def test_stop_without_audio_ignores_late_pcm_until_next_start(monkeypatch):
+    module = load_service_module(monkeypatch)
+    monkeypatch.setattr(module, "load_models", lambda args: (object(), {}, object(), None))
+    received = []
+
+    class Vad(SilentVad):
+        def feed(self, audio, is_final=False):
+            received.append(len(audio))
+            return []
+
+    class Socket:
+        async def __aiter__(self):
+            for message in ("START", "STOP", bytes(32000), "STOP", "START", bytes(6400), "STOP"):
+                yield message
+
+        async def send(self, message):
+            replies.append(module.json.loads(message))
+
+    replies = []
+    monkeypatch.setattr(module, "DynamicStreamingVAD", lambda model: Vad())
+    args = types.SimpleNamespace(device="cpu", disable_spk=True, decode_interval=0.48)
+    asyncio.run(module.handle_client(Socket(), args))
+
+    assert received == [3200]
+    assert [reply.get("event") for reply in replies] == [
+        "started", "stopped", "stopped", "started", None, "stopped"
+    ]
+    assert replies[-2]["is_final"] is True
+    assert replies[-2]["duration_ms"] == 200
+
+
 def test_handler_is_responsive_and_serializes_shared_model_work(monkeypatch):
     module = load_service_module(monkeypatch)
 
@@ -551,3 +582,41 @@ def test_disconnect_log_uses_only_status_and_elapsed_time(monkeypatch, caplog, c
     assert messages.count(f"WebSocket closed code={code} duration=1500.0s") == 1
     assert all("PRIVATE-CONTENT" not in m and "127.0.0.1" not in m for m in messages)
     assert "PRIVATE-CONTENT" not in caplog.text
+
+
+@pytest.mark.parametrize("peer_initiated", [False, True])
+def test_keepalive_timeout_log_ignores_peer_close_reason(monkeypatch, caplog, peer_initiated):
+    from websockets.exceptions import ConnectionClosed
+    from websockets.legacy.client import WebSocketClientProtocol, connect
+    from websockets.legacy.server import serve
+
+    module = load_service_module(monkeypatch)
+    module.websockets.exceptions.ConnectionClosed = ConnectionClosed
+    monkeypatch.setattr(module, "load_models", lambda args: (object(), {}, object(), None))
+    monkeypatch.setattr(module, "DynamicStreamingVAD", lambda model: SilentVad())
+    args = types.SimpleNamespace(device="cpu", disable_spk=True, decode_interval=0.48)
+
+    class NoPong(WebSocketClientProtocol):
+        async def pong(self, data=b""):
+            pass
+
+    async def exercise():
+        async def handler(socket):
+            await module.handle_client(socket, args)
+
+        async with serve(handler, "127.0.0.1", 0, ping_interval=0.05, ping_timeout=0.1) as server:
+            port = server.sockets[0].getsockname()[1]
+            protocol = WebSocketClientProtocol if peer_initiated else NoPong
+            async with connect(f"ws://127.0.0.1:{port}", create_protocol=protocol) as ws:
+                if peer_initiated:
+                    await ws.close(code=1011, reason="keepalive ping timeout")
+                await asyncio.wait_for(ws.wait_closed(), timeout=5)
+                assert ws.close_code == 1011
+
+    with caplog.at_level(logging.INFO, logger=module.__name__):
+        asyncio.run(exercise())
+    messages = [record.getMessage() for record in caplog.records if record.name == module.__name__]
+    closes = [message for message in messages if message.startswith("WebSocket closed code=")]
+    assert len(closes) == 1
+    assert ("keepalive_timeout=true" in closes[0]) is not peer_initiated
+    assert all("keepalive ping timeout" not in message for message in messages)
