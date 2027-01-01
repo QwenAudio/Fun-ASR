@@ -358,6 +358,9 @@ class RealtimeASRSession:
         """Use the same transcript and speaker path for live and final segments."""
         text = self._decode_segment([start_ms, end_ms])
         self.prev_text = ""
+        # A new utterance can already be open before its first preview is ready.
+        self.last_partial_text = ""
+        self.last_partial_start_ms = 0
         if not text.strip():
             return
 
