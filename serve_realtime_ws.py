@@ -618,6 +618,7 @@ async def handle_client(websocket, args):
 
     decode_interval = args.decode_interval
     last_decode_time = 0
+    close_detail = ""
 
     try:
         async for message in websocket:
@@ -646,7 +647,7 @@ async def handle_client(websocket, args):
                         result = await run_session_work(args, session.decode, is_final=True)
                         await websocket.send(json.dumps(result))
                         logger.info(f"Final: {len(result['sentences'])} sentences")
-                        session.is_active = False
+                    session.is_active = False
                     await websocket.send(json.dumps({"event": "stopped"}))
             elif isinstance(message, bytes) and session.is_active:
                 await run_session_work(args, session.add_audio, message)
@@ -656,8 +657,17 @@ async def handle_client(websocket, args):
                     await websocket.send(json.dumps(result))
                     last_decode_time = now
 
-    except websockets.exceptions.ConnectionClosed:
-        pass
+    except websockets.exceptions.ConnectionClosed as exc:
+        # A local keepalive timeout can look like a lost transport (1006).
+        # Never classify an echoed close frame or print its free-form reason.
+        sent = getattr(exc, "sent", None)
+        if (
+            sent is not None
+            and not exc.rcvd_then_sent
+            and sent.code == 1011
+            and sent.reason == "keepalive ping timeout"
+        ):
+            close_detail = " keepalive_timeout=true"
     except Exception as exc:
         logger.error("WebSocket handler failed (%s)", type(exc).__name__)
         await websocket.close(code=1011)
@@ -666,9 +676,10 @@ async def handle_client(websocket, args):
         # the peer-supplied reason or the contents of a failed request.
         code = getattr(websocket, "close_code", None)
         logger.info(
-            "WebSocket closed code=%s duration=%.1fs",
+            "WebSocket closed code=%s duration=%.1fs%s",
             int(code) if code is not None else "unknown",
             time.monotonic() - connected_at,
+            close_detail,
         )
 
 
