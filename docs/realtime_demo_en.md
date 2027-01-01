@@ -133,8 +133,15 @@ The browser requires device access, usually in a secure context. Choose
 **Finish recording** and wait for the final reply. Connecting, each server
 acknowledgement and the final reply have separate 60-second timeouts.
 A timeout, disconnect before the final reply or cancellation leaves no
-download. Check the service before retrying. An empty final is valid and
-produces an empty SRT file.
+download. Check the service before retrying. A successful final reply with no
+detected speech produces an empty SRT file.
+
+**Incomplete transcript** means the server reported one or more failures in
+`failed_segments`. Some text may come from a preview. Neither client exports
+a file, and the Python client exits with an error. Copy any text you want to
+review before retrying. The intervals are in milliseconds from the start of
+the file or recording. Check the server before resending the file or
+recording those parts again.
 
 ## Before you connect
 
@@ -194,9 +201,9 @@ The output contains the transcript and should be kept private.
 
 ## What counts as complete?
 
-After uploading, the client sends `STOP`. Only a final reply with
-`is_final` set to true and a list of sentences is saved. Interim updates
-may repeat or change. An empty final list produces an empty SRT, a WebVTT
+After uploading, the client sends `STOP`. The client saves only replies with
+`is_final` set to true, a list of sentences and no reported failures.
+Interim updates may repeat or change. An empty final list produces an empty SRT, a WebVTT
 header alone or `{"sentence_info":[]}`. A successful request can contain
 no detected speech.
 
