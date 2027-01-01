@@ -114,6 +114,59 @@ per file. `keywords` and `prompt` are hints, not enforced vocabulary. Missing EO
 or empty text produces a nonzero exit after printing the diagnostic result.
 EOS is a generation boundary, not proof that every word was recognized.
 
+### Check for missed speech after a long pause
+
+If the transcript stops after the first sentence, listen beyond the pause.
+A decoder can emit EOS while later speech is still missing. Compare the
+ordinary result with a second run on the same file.
+
+```bash
+python examples/transformers/transcribe.py recording.wav --language zh
+python examples/transformers/transcribe.py recording.wav --language zh --split-on-silence
+```
+
+The second command checks 20 ms frames. It splits on internal gaps of at
+least two seconds below −45 dBFS RMS and keeps up to 300 ms of context
+around each group. With a single group it decodes the original clip.
+It processes groups separately in order, so this can be slower. The same
+60-second total applies **before** splitting. The token limit applies to
+each group. The prompt and keywords are reused.
+
+The output keeps one result per file. Its `text` joins segments with line
+breaks. Check each `segments` entry against the recording using `start_seconds`
+and `end_seconds`. These times describe the audio sent to the model.
+An empty segment, missing EOS or no audio above the threshold gives a
+nonzero exit. A fixed threshold can miss quiet voices or fail to separate
+speech with background music. Keep the original recording for comparison.
+
+#### Try it with two public clips
+
+Save [the welcome message](https://www.funasr.com/assets/audio/speech-sample.a1bd32dc7849.wav)
+as `welcome.wav` and [the housing question](https://www.funasr.com/assets/audio/gguf-sample.ea03e1f473ad.wav)
+as `question.wav` in an empty directory. Run this Python snippet there.
+It puts the question between two copies of the welcome message.
+
+```python
+import numpy as np
+import soundfile as sf
+
+recording = np.zeros(30 * 16000, dtype="int16")
+for second, name in [(0, "welcome.wav"), (12, "question.wav"), (24, "welcome.wav")]:
+    samples, rate = sf.read(name, dtype="int16")
+    assert rate == 16000 and samples.ndim == 1
+    start = second * rate
+    recording[start:start + len(samples)] = samples
+sf.write("recording.wav", recording, 16000, subtype="PCM_16")
+```
+
+Pass the path to `recording.wav` to both commands above. On CPU with the
+pinned checkpoint and float32, a whole-file run returned only the greeting
+and reached EOS. The split run produced three segments, including the
+question about 滨海新区 and the repeated greeting. Check for the second
+greeting even if it matches the first. This example tests coverage of
+the three parts. Different recordings can benefit from keeping the context
+of the entire clip.
+
 ## CUDA: an isolated, tested recipe
 
 For an existing CUDA environment with matching torch and torchaudio builds,
