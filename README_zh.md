@@ -246,6 +246,8 @@ for item in result[0]["timestamps"]:
 (cd nano-cpu && ./llama-funasr-cli --enc funasr-encoder-f16.gguf -m qwen3-0.6b-q8_0.gguf -a sample.wav)
 ```
 
+想知道“滨海新区”出现在录音的第几秒？[用新版源码编译 Nano 命令行程序](runtime/llama.cpp/README.md#token-timestamps)，复用原有编码器和解码器，再下载 77 MiB 的 CTC 权重。加上 `--timestamps` 和权重路径即可输出带时间的 JSON。上面的 v0.2.6 预编译程序尚无此选项。
+
 [其他平台](https://www.funasr.com/llama-cpp.html) · [长录音分段](runtime/llama.cpp/README.md#long-recordings-and-alternate-weights) · [FSMN-VAD 权重](https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF) · [编译与性能测试](runtime/llama.cpp/)
 
 <a id="windows-subtitles"></a>

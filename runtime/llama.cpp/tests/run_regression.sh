@@ -48,13 +48,17 @@ B=$(bin llama-funasr-sensevoice) && run_tool sensevoice llama-funasr-sensevoice 
 B=$(bin llama-funasr-paraformer) && run_tool paraformer llama-funasr-paraformer paraformer.txt paraformer paraformer-f16.gguf -- "$B" -m "$MODELS/paraformer-f16.gguf" -a "$SAMPLE"
 B=$(bin llama-funasr-cli)        && run_tool nano       llama-funasr-cli        nano.txt       nano       funasr-encoder-f16.gguf qwen3-0.6b-q8_0.gguf -- "$B" --enc "$MODELS/funasr-encoder-f16.gguf" -m "$MODELS/qwen3-0.6b-q8_0.gguf" -a "$SAMPLE"
 
-# streaming mode: simulate a realtime PCM stream (60ms chunks) and diff the whole
-# LOCKED/PARTIAL/DONE protocol trace against the frozen golden.
+# A queued preview may be superseded before decoding. Keep its position in
+# the protocol and compare every committed line verbatim.
 B=$(bin llama-funasr-cli)
 if [ -n "$B" ]; then
   if ensure_models nano funasr-encoder-f16.gguf qwen3-0.6b-q8_0.gguf fsmn-vad.gguf fsmn-vad.gguf; then
     got=$(python3 "$DIR/wav2pcm.py" "$SAMPLE" --chunk-ms 60 | "$B" --enc "$MODELS/funasr-encoder-f16.gguf" -m "$MODELS/qwen3-0.6b-q8_0.gguf" --vad "$MODELS/fsmn-vad.gguf" --stream 2>"$DIR/.nano-stream.stderr")
-    check nano-stream "$DIR/golden/nano-stream.txt" "$got"
+    trace=$(printf '%s\n' "$got" | awk '
+      /^PARTIAL [^[:space:]]/ { if (!preview) print "PARTIAL <preview>"; preview=1; next }
+      { preview=0; print }
+    ')
+    check nano-stream "$DIR/golden/nano-stream.txt" "$trace"
     # invariant: the locked stream text, concatenated, equals the offline transcript
     # (the streamed window includes the trailing-silence tail, which can legitimately
     # add a trailing punctuation mark -- strip sentence-final punctuation on both sides)

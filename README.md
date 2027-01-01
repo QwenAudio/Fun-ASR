@@ -209,6 +209,8 @@ After setup, rerun offline from the directory containing `nano-cpu`. Replace `sa
 (cd nano-cpu && ./llama-funasr-cli --enc funasr-encoder-f16.gguf -m qwen3-0.6b-q8_0.gguf -a sample.wav)
 ```
 
+[Get token times for an audio file](runtime/llama.cpp/README.md#token-timestamps) with a source build of the Nano CLI. Reuse the two models above and add the optional 77 MiB CTC file. The v0.2.6 binary only supports plain text here.
+
 [Other platforms](https://www.funasr.com/llama-cpp.html) · [Long recordings](runtime/llama.cpp/README.md#long-recordings-and-alternate-weights) · [FSMN-VAD weights](https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF) · [Build and benchmarks](runtime/llama.cpp/)
 
 <a id="windows-subtitles"></a>

@@ -140,13 +140,15 @@ static ggml_tensor* adp_layer(ggml_context*c,enc_model&m,const std::string&p,ggm
     h=lin(c,m.g(p+"feed_forward.w_1.weight"),m.g(p+"feed_forward.w_1.bias"),h); h=ggml_relu(c,h);
     h=lin(c,m.g(p+"feed_forward.w_2.weight"),m.g(p+"feed_forward.w_2.bias"),h); return ggml_add(c,r,h);
 }
+#include "ctc_head.h"
+
 static void add_posenc(std::vector<float>&x,int T,int depth){
     double inc=log(10000.0)/(depth/2.0-1.0);
     for(int t=0;t<T;t++){double pos=t+1;for(int i=0;i<depth/2;i++){double its=exp(i*-inc),st=pos*its;
         x[(size_t)t*depth+i]+=(float)sin(st);x[(size_t)t*depth+depth/2+i]+=(float)cos(st);}}
 }
 // fbank [T x F] -> adaptor out [T x adp_llm] row-major
-static std::vector<float> run_encoder(enc_model&m,std::vector<float> fbank,int T,int F,int&Dout){
+static std::vector<float> run_encoder(enc_model&m,std::vector<float> fbank,int T,int F,int&Dout, std::vector<float>* hidden=nullptr){
     float sc=sqrtf((float)m.c.d_model); for(auto&v:fbank)v*=sc; add_posenc(fbank,T,F);
     ggml_backend_t be=ggml_backend_cpu_init();
     ggml_init_params cp={(size_t)1024*1024*1024,nullptr,true}; ggml_context*c=ggml_init(cp);
@@ -156,6 +158,8 @@ static std::vector<float> run_encoder(enc_model&m,std::vector<float> fbank,int T
     x=lnorm(c,x,m.g("audio_encoder.after_norm.weight"),m.g("audio_encoder.after_norm.bias"));
     for(int i=0;i<m.c.tp_blocks;i++) x=sanm_layer(c,m,"audio_encoder.tp_encoders."+std::to_string(i)+".",x,T,true);
     x=lnorm(c,x,m.g("audio_encoder.tp_norm.weight"),m.g("audio_encoder.tp_norm.bias"));
+    auto* encoded = x;
+    if (hidden) ggml_set_output(encoded);
     x=lin(c,m.g("audio_adaptor.linear1.weight"),m.g("audio_adaptor.linear1.bias"),x); x=ggml_relu(c,x);
     x=lin(c,m.g("audio_adaptor.linear2.weight"),m.g("audio_adaptor.linear2.bias"),x);
     for(int i=0;i<m.c.adp_layers;i++) x=adp_layer(c,m,"audio_adaptor.blocks."+std::to_string(i)+".",x,T);
@@ -164,6 +168,10 @@ static std::vector<float> run_encoder(enc_model&m,std::vector<float> fbank,int T
     ggml_gallocr_t ga=ggml_gallocr_new(ggml_backend_cpu_buffer_type()); ggml_gallocr_alloc_graph(ga,gf);
     ggml_backend_tensor_set(inp,fbank.data(),0,ggml_nbytes(inp));
     ggml_backend_cpu_set_n_threads(be,8); ggml_backend_graph_compute(be,gf);
+    if (hidden) {
+        hidden->resize(size_t(T) * m.c.d_model);
+        ggml_backend_tensor_get(encoded, hidden->data(), 0, ggml_nbytes(encoded));
+    }
     Dout=(int)x->ne[0]; std::vector<float> out((size_t)Dout*T); ggml_backend_tensor_get(x,out.data(),0,ggml_nbytes(x));
     ggml_gallocr_free(ga); ggml_free(c); ggml_backend_free(be); return out;
 }
@@ -226,10 +234,10 @@ static bool load_decoder(const char*enc_path, const char*llm_path, float rep,
     return true;
 }
 // Decode one 16k-mono window (seconds*16000 samples, [-1,1]) into text.
-static std::string asr_decode_window(asr_decoder&d, const float*pcm, size_t n, int npred){
+static std::string asr_decode_window(asr_decoder&d, const float*pcm, size_t n, int npred, std::vector<float>* hidden=nullptr){
     std::vector<float> seg(pcm, pcm+n);
     int T=0; auto fbank=compute_fbank(seg,T);
-    int D=0; auto adp=run_encoder(d.em,fbank,T,560,D);
+    int D=0; auto adp=run_encoder(d.em,fbank,T,560,D,hidden);
     int ol=1+(T-3+2)/2; ol=1+(ol-3+2)/2; int n_aud=(ol-1)/2+1;
 
     llama_memory_clear(llama_get_memory(d.ctx), true);  // fresh context per chunk
@@ -479,7 +487,7 @@ static int run_stream(asr_decoder&d, const std::string&vad_path, int vad_maxseg,
 }
 
 int main(int argc,char**argv){
-    std::string enc_path,llm_path,wav_path,vad_path,lang; int npred=512; double chunk_sec=0; float rep=1.0f;
+    std::string enc_path,llm_path,wav_path,vad_path,lang,ctc_path; int npred=512; double chunk_sec=0; float rep=1.0f;
     int vad_maxseg=30000; bool stream=false;
     for(int i=1;i<argc;i++){
         if(!strcmp(argv[i],"--enc")&&i+1<argc)enc_path=argv[++i];
@@ -491,12 +499,23 @@ int main(int argc,char**argv){
         else if(!strcmp(argv[i],"--vad-maxseg")&&i+1<argc)vad_maxseg=atoi(argv[++i]);
         else if(!strcmp(argv[i],"--rep")&&i+1<argc)rep=atof(argv[++i]);
         else if(!strcmp(argv[i],"--lang")&&i+1<argc)lang=argv[++i];
+        else if(!strcmp(argv[i],"--timestamps") && i+1<argc && argv[i+1][0]) ctc_path=argv[++i];
         else if(!strcmp(argv[i],"--stream"))stream=true;
-        else {fprintf(stderr,"usage: %s --enc enc.gguf -m llm.gguf (-a audio.wav | --stream) [-n npred] [--chunk sec] [--vad fsmn-vad.gguf [--vad-maxseg ms]] [--lang language]\n",argv[0]);return 1;}
+        else {fprintf(stderr,"usage: %s --enc enc.gguf -m llm.gguf (-a audio.wav | --stream) [-n npred] [--chunk sec] [--vad fsmn-vad.gguf [--vad-maxseg ms]] [--lang language] [--timestamps funasr-ctc-f16.gguf]\n",argv[0]);return 1;}
     }
     if(enc_path.empty()||llm_path.empty()||(!stream&&wav_path.empty())){fprintf(stderr,"missing args\n");return 1;}
     if(stream&&vad_path.empty()){fprintf(stderr,"--stream requires --vad fsmn-vad.gguf\n");return 1;}
 
+    nano_ctc::head ctc;
+    const bool timed = !ctc_path.empty();
+    if (timed && stream) {
+        fprintf(stderr, "--timestamps applies to audio files only. Remove --stream and use -a.\n");
+        return 1;
+    }
+    if (timed && !ctc.load(ctc_path.c_str())) {
+        fprintf(stderr, "Expected a Nano CTC GGUF for --timestamps. See export_ctc_gguf.py.\n");
+        return 1;
+    }
     std::vector<float> wav;
     if(!stream){
         if(!funasr_load_audio_16k_mono(wav_path.c_str(),wav)){fprintf(stderr,"failed to read audio\n");return 1;}
@@ -527,13 +546,28 @@ int main(int argc,char**argv){
         int chunk_n = chunk_sec > 0 ? std::max(1, (int)(chunk_sec*16000)) : (int)wav.size();
         for(size_t off=0; off<wav.size(); off+=chunk_n) wins.push_back({(int)off,(int)std::min((size_t)chunk_n,wav.size()-off)});
     }
+    std::vector<nano_ctc::stamp> stamps;
     std::string full;
     for (auto& w : wins) {
         int off = w.first, len = w.second;
         if (len < WINLEN) continue;                    // too short for one frame
-        full += asr_decode_window(d, wav.data()+off, len, npred);
+        if (timed && (len > 60 * FS || d.em.c.d_model != 512)) {
+            fprintf(stderr, "Use the Nano encoder and --vad or --chunk 30 for windows over 60 seconds.\n");
+            free_decoder(d);
+            return 1;
+        }
+        std::vector<float> hidden;
+        const auto text = asr_decode_window(d, wav.data()+off, len, npred, timed ? &hidden : nullptr);
+        if (timed && !nano_ctc::timestamp(ctc, hidden, text, int64_t(off) * 1000 / FS,
+                                        (int64_t(off) + len) * 1000 / FS, stamps)) {
+            fprintf(stderr, "Could not align the transcript at sample %d. Check the audio or omit --timestamps.\n", off);
+            free_decoder(d);
+            return 1;
+        }
+        full += text;
     }
-    printf("%s\n", full.c_str());
+    if (timed) nano_ctc::print(full, stamps);
+    else printf("%s\n", full.c_str());
     int64_t t2=ggml_time_us();
     fprintf(stderr,"[done] %.2fs ; chunk=%.0fs\n",(t2-t0)/1e6, chunk_sec);
     free_decoder(d);
