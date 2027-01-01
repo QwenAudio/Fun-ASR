@@ -130,6 +130,56 @@ bash runtime/llama.cpp/download-funasr-model.sh --hub modelscope nano ./gguf q8_
 cmake -B build -DCMAKE_BUILD_TYPE=Release      # fetches pinned llama.cpp; static, self-contained
 cmake --build build -j                          # -> build/bin/llama-funasr-*
 ```
+
+## Token timestamps
+
+Build the standalone CLI above **from this checkout** in `runtime/llama.cpp`.
+The v0.2.6 download in [First CPU transcript](#first-cpu-transcript) predates this
+option. Keep your Nano encoder and decoder. For file timestamps, add the
+[77 MiB CTC weights](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF/tree/main/timestamps)
+([ModelScope mirror](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-GGUF/files)).
+The CTC head uses the same encoder pass as transcription. There is no Python
+dependency at inference time.
+
+```bash
+# From runtime/llama.cpp. Skip the first line if you have these files in ./gguf.
+bash download-funasr-model.sh nano ./gguf q8_0
+curl -fL --retry 2 -o gguf/funasr-ctc-f16.gguf https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF/resolve/main/timestamps/funasr-ctc-f16.gguf
+echo '6d6cfdf0a1deaa84e753e9c6683ee602bd2dc20f403eff803ff660ede11f4d1f  gguf/funasr-ctc-f16.gguf' | sha256sum -c - &&
+build/bin/llama-funasr-cli --enc gguf/funasr-encoder-f16.gguf -m gguf/qwen3-0.6b-q8_0.gguf \
+  --timestamps gguf/funasr-ctc-f16.gguf -a tests/sample.wav > transcript.json
+```
+
+For ModelScope, add `--hub modelscope` before `nano` and use
+[this download](https://modelscope.cn/models/FunAudioLLM/Fun-ASR-Nano-GGUF/resolve/master/timestamps/funasr-ctc-f16.gguf)
+in the curl command. On macOS, use `shasum -a 256 -c -` for the checksum.
+
+The sample reads **我想问我在滨海新区有房**. In the JSON object, `text` holds
+the transcript and `timestamps` holds entries like
+`{"token":"滨","start_time":4.140,"end_time":4.200}`. Times are in seconds
+from the start of the file. Join the tokens without a separator to recover
+the text. A token may include several characters or a leading space.
+
+- For interviews, add `--vad gguf/fsmn-vad.gguf` to keep pauses on the original
+  timeline. A fixed `--chunk 30` also works, but may split a word. Each window
+  must fit within 60 seconds. Alignment can only locate text the decoder produced.
+- CTC uses a 60 ms frame grid. Many labels occupy a single frame. These are
+  approximate anchors for editing, not speech durations or confidence scores.
+  Group tokens into readable cues and check the audio before exporting subtitles.
+- This path targets **Fun-ASR-Nano-2512** file input. It does not support MLT or
+  `--stream`. Omit `--timestamps` for plain text. A mismatched head or an
+  impossible alignment returns a nonzero exit status without a partial JSON result.
+
+To build the optional GGUF yourself, use the
+[original Nano checkpoint](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512/tree/20f42c348597488bb9f5a11f1bae073b6b14a440)
+with trained CTC tensors. Put `model.pt` and `multilingual.tiktoken` in the
+same folder. The following assumes a default standalone CMake build.
+
+```bash
+python -m pip install torch ./build/_deps/llama-src/gguf-py
+python export_ctc_gguf.py /path/to/Fun-ASR-Nano-2512 --out gguf/funasr-ctc-f16.gguf
+```
+
 ## Quickstart
 
 **1. Build** with the same llama.cpp revision as the standalone build.
