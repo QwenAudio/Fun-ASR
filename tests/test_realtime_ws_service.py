@@ -223,6 +223,46 @@ def test_preview_failure_and_blank_final_text_are_recoverable(monkeypatch):
     assert result["sentences"] == []
 
 
+@pytest.mark.parametrize("confirmed", ["hello", ""])
+@pytest.mark.parametrize("next_start", [1800, 1300])
+def test_closed_segment_cannot_supply_the_next_preview(monkeypatch, confirmed, next_start):
+    """A short new utterance or a failed preview must not repeat an old draft."""
+    module = load_service_module(monkeypatch)
+
+    class NextVad(SilentVad):
+        current_speech_start = 0
+        calls = 0
+
+        def feed(self, audio, is_final=False):
+            self.calls += 1
+            if self.calls == 2:
+                self.current_speech_start = next_start
+                return [[0, 1200]]
+            return []
+
+    engine = DummyEngine()
+    replies = [[{"text": "hello"}], [{"text": confirmed}]]
+    if next_start == 1300:
+        replies.append(RuntimeError("preview failed"))
+    replies.append([{"text": "hello"}])
+    engine.generate = Mock(side_effect=replies)
+    session = module.RealtimeASRSession(engine, {}, NextVad())
+    session.add_audio(bytes(16000 * 2))
+    assert session.decode()["partial"] == "hello"
+
+    session.add_audio(bytes(16000 * 2))
+    result = session.decode()
+    assert [row["text"] for row in result["sentences"]] == ([confirmed] if confirmed else [])
+    assert result["partial"] == ""
+    assert result["partial_start_ms"] == next_start
+
+    # Identical words in a subsequent utterance are still valid.
+    session.add_audio(bytes(16000 * 2))
+    again = session.decode()
+    assert again["partial"] == "hello"
+    assert again["partial_start_ms"] == next_start
+
+
 def test_stop_flushes_short_speech_without_including_vad_padding(monkeypatch):
     module = load_service_module(monkeypatch)
 
