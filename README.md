@@ -238,6 +238,10 @@ if exist "meeting.srt" (
 
 ### Using funasr for inference
 
+With this repository's `model.py`, pass multiple phrases to `model.generate`
+as `hotwords=["滨海新区", "Open Source"]`. A single string such as
+`hotwords="Open Source"` stays together as one phrase, including the space.
+
 ```python
 from funasr import AutoModel
 
