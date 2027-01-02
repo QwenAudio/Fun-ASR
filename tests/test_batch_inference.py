@@ -29,6 +29,24 @@ def nano(monkeypatch):
     return instance
 
 
+@pytest.mark.parametrize("phrase", ["滨海新区", "Open Source"])
+def test_single_hotword_string_keeps_the_whole_phrase(nano, phrase):
+    prompt = nano.get_prompt(phrase)
+    assert prompt == nano.get_prompt([phrase])
+    assert f"热词列表：[{phrase}]\n" in prompt
+
+
+def test_multiple_hotwords(nano):
+    words = ["滨海新区", "Open Source"]
+    assert nano.get_prompt(words) == nano.get_prompt(tuple(words))
+    assert "热词列表：[滨海新区, Open Source]\n" in nano.get_prompt(words)
+
+
+@pytest.mark.parametrize("hotwords", [None, "", "  \t", [], ()])
+def test_empty_hotwords_skip_context(nano, hotwords):
+    assert nano.get_prompt(hotwords) == "语音转写："
+
+
 def transcribe(nano, clips, **kwargs):
     tokenizer = SimpleNamespace(
         encode=lambda text: [1],

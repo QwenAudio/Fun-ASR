@@ -275,6 +275,8 @@ if exist "meeting.srt" (
 
 ### 使用 funasr 推理
 
+使用本仓库的 `model.py` 时，可在 `model.generate` 中用 `hotwords=["滨海新区", "Open Source"]` 传入多个热词。单个字符串（如 `hotwords="Open Source"`）会作为一个完整短语，保留其中的空格。
+
 ```python
 from funasr import AutoModel
 

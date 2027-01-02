@@ -667,8 +667,15 @@ class FunASRNano(nn.Module):
                     speech_idx += 1
         return inputs_embeds, contents, batch, source_ids, meta_data
 
-    def get_prompt(self, hotwords: list[str], language: str = None, itn: bool = True):
-        if len(hotwords) > 0:
+    def get_prompt(
+        self,
+        hotwords: Union[str, list[str], tuple[str, ...], None],
+        language: str = None,
+        itn: bool = True,
+    ):
+        if isinstance(hotwords, str):
+            hotwords = [hotwords] if hotwords.strip() else []
+        if hotwords:
             hotwords = ", ".join(hotwords)
             prompt = f"请结合上下文信息，更加准确地完成语音转写任务。如果没有相关信息，我们会留空。\n\n\n**上下文信息：**\n\n\n"
             prompt += f"热词列表：[{hotwords}]\n"
