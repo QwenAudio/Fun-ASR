@@ -93,6 +93,25 @@ def test_every_clip_keeps_its_key_text_and_alignment(nano, monkeypatch, with_ctc
     assert "encoder_out" not in meta
 
 
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("नमस्ते, आप कैसे हैं?", "नमस्ते आप कैसे हैं"),
+        ("สวัสดีครับ!", "สวัสดีครับ"),
+        ("Xin cha\u0300o, ba\u0323n!", "Xin cha\u0300o ba\u0323n"),
+        ("你好，世界。don't ❤\ufe0f", "你好世界dont "),
+    ],
+)
+def test_text_tn_drops_punctuation_but_not_vowel_signs_or_tones(nano, text, expected):
+    tokenizer = SimpleNamespace(encode=lambda _: [1], batch_decode=lambda ids, **kw: [text])
+    frontend = SimpleNamespace(fs=16000, frame_shift=10, lfr_n=1)
+    rows, _ = nano.inference(
+        [torch.ones(2)], key=["a"], tokenizer=tokenizer, frontend=frontend, device="cpu"
+    )
+    assert rows[0]["text"] == text
+    assert rows[0]["text_tn"] == expected
+
+
 def test_batch_does_not_reuse_lengths_or_mutable_options(nano, monkeypatch):
     seen = []
     original = nano.inference_prepare

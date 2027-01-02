@@ -6,6 +6,7 @@ import re
 import string
 import time
 import traceback
+import unicodedata
 from typing import Union
 
 import numpy as np
@@ -82,6 +83,25 @@ def _anchor_punctuation(timestamps):
             mark["start_time"] = mark["end_time"] = previous_end
         pending.clear()
         previous_end = item["end_time"]
+
+
+def _remove_symbols(text):
+    """Drop punctuation and symbols but keep the vowel signs and tone marks of a word.
+
+    Scripts such as Devanagari and Thai write them as combining marks, which ``\\w``
+    does not match. Variation selectors are marks too, but only pick a glyph.
+    """
+    return "".join(
+        ch
+        for ch in text
+        if ch.isalnum()
+        or ch == "_"
+        or ch.isspace()
+        or (
+            unicodedata.category(ch) in ("Mn", "Mc")
+            and "VARIATION SELECTOR" not in unicodedata.name(ch)
+        )
+    )
 
 
 def _normalize_checkpoint_state(state):
@@ -880,7 +900,7 @@ class FunASRNano(nn.Module):
             ibest_writer = self.writer[f"{0 + 1}best_recog"]
 
         results = []
-        response_clean = re.sub(r"[^\w\s\u3000\u4e00-\u9fff]+", "", response)
+        response_clean = _remove_symbols(response)
         result_i = {
             "key": key[0],
             "text": re.sub(r"\s+", " ", response.replace("/sil", " ")),
